@@ -35,7 +35,7 @@ class _HomeCarouselState extends ConsumerState<HomeCarousel> {
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(20),
-        gradient: AppColors.primaryGradient,
+        color: AppColors.primaryIndigo,
       ),
       child: const Center(
         child: CircularProgressIndicator(color: Colors.white),
@@ -81,7 +81,7 @@ class _HomeCarouselState extends ConsumerState<HomeCarousel> {
                       ),
                       errorWidget: (_, _, _) => Container(
                         decoration: const BoxDecoration(
-                          gradient: AppColors.primaryGradient,
+                          color: AppColors.primaryIndigo,
                         ),
                         child: const Icon(
                           Icons.image_rounded,
@@ -92,14 +92,7 @@ class _HomeCarouselState extends ConsumerState<HomeCarousel> {
                     ),
                     Container(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [
-                            Colors.transparent,
-                            AppColors.primaryIndigo.withValues(alpha: 0.7),
-                          ],
-                        ),
+                        color: Colors.black.withValues(alpha: 0.3),
                       ),
                     ),
                     Positioned(
@@ -139,8 +132,7 @@ class _HomeCarouselState extends ConsumerState<HomeCarousel> {
               height: 8,
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(4),
-                gradient: isActive ? AppColors.primaryGradient : null,
-                color: isActive ? null : AppColors.textMuted.withValues(alpha: 0.3),
+                color: isActive ? AppColors.primaryIndigo : AppColors.textMuted.withValues(alpha: 0.3),
               ),
             );
           }),

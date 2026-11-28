@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -6,8 +7,17 @@ import 'package:intl/intl.dart';
 import '../core/api/admin_api.dart';
 import '../models/admin_models.dart';
 
-class AdminState extends ChangeNotifier {
+class AdminState extends ChangeNotifier with WidgetsBindingObserver {
+  AdminState() {
+    // Any API call the server rejects as expired signs the admin out right away.
+    _api.onSessionExpired = _onServerRejectedSession;
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   final AdminApi _api = AdminApi();
+  Timer? _sessionTimer;
+
+  static const sessionExpiredMessage = 'Session imeisha (masaa 24). Ingia tena.';
 
   bool _loggedIn = false;
   bool _booting = true;
@@ -100,51 +110,86 @@ class AdminState extends ChangeNotifier {
   Future<void> tryRestoreSession() async {
     _booting = true;
     notifyListeners();
-    await _api.loadToken();
+    final discardedExpired = await _api.loadToken();
     if (_api.isAuthenticated) {
       try {
         await refreshAll(rethrowErrors: true);
         _loggedIn = true;
+        _startSessionWatch();
       } on ApiException catch (e) {
         await _api.clearToken();
         _loggedIn = false;
-        _authError = e.isUnauthorized
-            ? 'Ingia tena — tokeni imeisha'
-            : e.message;
+        _authError = e.isUnauthorized ? sessionExpiredMessage : e.message;
       } catch (_) {
         await _api.clearToken();
         _loggedIn = false;
       }
+    } else if (discardedExpired) {
+      // The saved session was older than 24 hours and has been discarded.
+      _authError = sessionExpiredMessage;
     }
     _booting = false;
     notifyListeners();
   }
 
-  Future<bool> login(String email, String password) async {
+  /// Password-only login. Opens a session that lasts 24 hours.
+  Future<bool> login(String password) async {
     _authError = null;
     try {
-      await _api.login(email.trim(), password);
+      await _api.login(password);
       await refreshAll(rethrowErrors: true);
       _loggedIn = true;
       loadError = null;
+      _startSessionWatch();
       notifyListeners();
       return true;
     } on ApiException catch (e) {
-      _authError = e.isUnauthorized
-          ? 'Barua pepe au nenosiri si sahihi'
-          : e.message;
+      _authError = e.isUnauthorized ? 'Nenosiri si sahihi' : e.message;
       if (e.isUnauthorized) await _api.clearToken();
       notifyListeners();
       return false;
     }
   }
 
-  Future<void> logout() async {
+  Future<void> logout({String? message}) async {
+    _sessionTimer?.cancel();
+    _sessionTimer = null;
     await _api.clearToken();
     _loggedIn = false;
     _section = 'dashboard';
     loadError = null;
+    _authError = message;
     notifyListeners();
+  }
+
+  /// Signs out as soon as the 24 hour session runs out, even if the app stays open.
+  void _startSessionWatch() {
+    _sessionTimer?.cancel();
+    _sessionTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkSessionExpiry());
+  }
+
+  void _checkSessionExpiry() {
+    if (!_loggedIn) return;
+    if (_api.isExpired) {
+      unawaited(logout(message: sessionExpiredMessage));
+    }
+  }
+
+  void _onServerRejectedSession() {
+    if (!_loggedIn) return;
+    unawaited(logout(message: sessionExpiredMessage));
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkSessionExpiry();
+  }
+
+  @override
+  void dispose() {
+    _sessionTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   void setSection(String id) {
@@ -189,9 +234,10 @@ class AdminState extends ChangeNotifier {
     } on ApiException catch (e) {
       loadError = e.message;
       if (e.isUnauthorized) {
+        _sessionTimer?.cancel();
         await _api.clearToken();
         _loggedIn = false;
-        _authError = 'Ingia tena — tokeni imeisha';
+        _authError = sessionExpiredMessage;
       }
       if (rethrowErrors) rethrow;
     } finally {

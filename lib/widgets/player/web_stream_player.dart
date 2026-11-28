@@ -30,8 +30,9 @@ class WebStreamController {
     required String drm,
     required String clearKey,
     required String licenseUrl,
-    String quality = '360p',
+    String quality = '480p',
     String language = 'sw',
+    String policy = '',
   }) async {
     final id = await _native.invokeMethod<int>('open', {
       'url': url,
@@ -41,6 +42,7 @@ class WebStreamController {
       'licenseUrl': licenseUrl,
       'quality': quality,
       'language': language,
+      'policy': policy,
     });
     return id;
   }
@@ -84,6 +86,30 @@ class WebStreamController {
     );
   }
 
+  Future<void> setZoom(double scale, String fit) {
+    if (useNative) return _nativeCall('setZoom', {'scale': scale, 'fit': fit});
+    return _run('window.leotenaSetZoom&&window.leotenaSetZoom($scale, ${jsonEncode(fit)})');
+  }
+
+  Future<void> toggleFullscreen(bool enter) {
+    if (useNative) return _nativeCall('toggleFullscreen', {'enter': enter});
+    return _run('window.leotenaToggleFullscreen&&window.leotenaToggleFullscreen($enter)');
+  }
+
+  Future<void> setMuted(bool muted) {
+    if (useNative) return _nativeCall('setMuted', {'muted': muted});
+    return _run(
+      'window.leotenaPlayer&&window.leotenaPlayer.setMuted&&window.leotenaPlayer.setMuted($muted)',
+    );
+  }
+
+  Future<void> setPlaybackRate(double rate) {
+    if (useNative) return _nativeCall('setSpeed', {'rate': rate});
+    return _run(
+      'window.leotenaPlayer&&window.leotenaPlayer.setPlaybackRate&&window.leotenaPlayer.setPlaybackRate($rate)',
+    );
+  }
+
   Future<void> setLanguage(String language) {
     if (useNative) return _nativeCall('setLanguage', {'language': language});
     return _run(
@@ -124,6 +150,8 @@ class WebStreamPlayer extends StatefulWidget {
   /// True while a bot-check / reCAPTCHA page is showing — host UI must not
   /// cover the WebView or steal taps.
   final ValueChanged<bool> onHumanCheck;
+  final bool controlsVisible;
+  final VoidCallback? onToggleControls;
 
   const WebStreamPlayer({
     super.key,
@@ -136,14 +164,97 @@ class WebStreamPlayer extends StatefulWidget {
     required this.onLanguageChanged,
     required this.onError,
     required this.onHumanCheck,
+    this.controlsVisible = true,
+    this.onToggleControls,
   });
 
   @override
   State<WebStreamPlayer> createState() => _WebStreamPlayerState();
 }
 
+String? _extractYouTubeVideoId(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  final uri = Uri.tryParse(trimmed);
+  if (uri == null) return null;
+  final host = uri.host.toLowerCase();
+  if (!host.contains('youtube.com') && !host.contains('youtu.be')) return null;
+  String? videoId;
+  if (uri.pathSegments.contains('live')) {
+    final idx = uri.pathSegments.indexOf('live');
+    if (idx + 1 < uri.pathSegments.length) {
+      videoId = uri.pathSegments[idx + 1];
+    }
+  } else if (uri.queryParameters.containsKey('v')) {
+    videoId = uri.queryParameters['v'];
+  } else if (uri.pathSegments.contains('embed')) {
+    final idx = uri.pathSegments.indexOf('embed');
+    if (idx + 1 < uri.pathSegments.length) {
+      videoId = uri.pathSegments[idx + 1];
+    }
+  } else if (uri.pathSegments.contains('shorts')) {
+    final idx = uri.pathSegments.indexOf('shorts');
+    if (idx + 1 < uri.pathSegments.length) {
+      videoId = uri.pathSegments[idx + 1];
+    }
+  } else if (host.contains('youtu.be') && uri.pathSegments.isNotEmpty) {
+    videoId = uri.pathSegments.first;
+  }
+  if (videoId != null && videoId.isNotEmpty) {
+    return videoId.split('?').first.split('&').first;
+  }
+  return null;
+}
+
+String _youtubeEmbedHtml(String videoId) {
+  return '''<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    html, body { width:100%; height:100%; background:#000; overflow:hidden; }
+    iframe { width:100%; height:100%; border:none; display:block; }
+  </style>
+</head>
+<body>
+  <iframe
+    id="ytplayer"
+    type="text/html"
+    width="100%"
+    height="100%"
+    src="https://www.youtube.com/embed/$videoId?autoplay=1&playsinline=1&controls=1&rel=0&modestbranding=1&enablejsapi=1"
+    frameborder="0"
+    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+    allowfullscreen>
+  </iframe>
+</body>
+</html>''';
+}
+
+String _resolveUniversalEmbedUrl(String raw) {
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return trimmed;
+  final ytId = _extractYouTubeVideoId(trimmed);
+  if (ytId != null && ytId.isNotEmpty) {
+    return 'https://www.youtube.com/embed/$ytId?autoplay=1&playsinline=1&controls=1&rel=0';
+  }
+  return trimmed;
+}
+
+bool _isPublicEmbedService(String targetUrl) {
+  final lower = targetUrl.toLowerCase();
+  return lower.contains('youtube.com') ||
+      lower.contains('youtu.be') ||
+      lower.contains('vimeo.com') ||
+      lower.contains('dailymotion.com');
+}
+
 class _WebStreamPlayerState extends State<WebStreamPlayer> {
-  bool get _isMediaStream => _looksLikeMediaUrl(widget.source.url);
+  bool get _isMediaStream =>
+      widget.source.playerEngine != 'webview' &&
+      _looksLikeMediaUrl(widget.source.url);
   Widget? _cachedView;
   String? _cachedUrl;
   final Dio _streamProxy = Dio(
@@ -219,11 +330,16 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
     // Hybrid composition is required for video frames on many Huawei devices.
     // Texture/VirtualDisplay often yields audio-only (blank picture).
     const hybrid = true;
+    final resolvedUrl = _resolveUniversalEmbedUrl(url);
     final headers = widget.source.headers.isNotEmpty
         ? widget.source.headers
-        : mergePlaybackHeaders(url);
+        : mergePlaybackHeaders(resolvedUrl);
+    final ref = headers['Referer'] ?? '';
+    final orig = headers['Origin'] ?? '';
+    final ua = headers['User-Agent'] ?? '';
+    final targetUri = resolvedUrl;
     final userAgent = _headerValue(headers, 'User-Agent') ?? playbackChromeUserAgent;
-    final pageOrigin = Uri.tryParse(url)?.origin ?? '';
+    final pageOrigin = Uri.tryParse(resolvedUrl)?.origin ?? '';
 
     final settings = InAppWebViewSettings(
       javaScriptEnabled: true,
@@ -242,209 +358,81 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
       allowContentAccess: true,
       allowFileAccess: true,
       domStorageEnabled: true,
-      databaseEnabled: false,
+      databaseEnabled: true,
       thirdPartyCookiesEnabled: true,
       hardwareAcceleration: true,
       preferredContentMode: UserPreferredContentMode.MOBILE,
       cacheEnabled: true,
       userAgent: userAgent,
-      useShouldInterceptRequest: !_isMediaStream,
+      useShouldInterceptRequest: false,
     );
 
-    return ColoredBox(
-      color: Colors.black,
-      child: InAppWebView(
-        key: ValueKey('${_isMediaStream ? 'media' : 'embed'}|$url'),
-        initialUrlRequest: _isMediaStream
-            ? null
-            : URLRequest(
-                url: WebUri(url),
-                headers: _webViewLoadHeaders(headers),
-              ),
-        initialData: _isMediaStream
-            ? InAppWebViewInitialData(
-                data: _shakaHtml(widget.source, headers),
-                baseUrl: WebUri(_documentBase(url, headers)),
-                historyUrl: WebUri(_documentBase(url, headers)),
-                mimeType: 'text/html',
-                encoding: 'utf-8',
-              )
-            : null,
-        initialSettings: settings,
-        initialUserScripts: _isMediaStream
-            ? null
-            : UnmodifiableListView<UserScript>([
-                UserScript(
-                  source: r'''
-(function () {
-  window.__leotenaShakas = window.__leotenaShakas || [];
+    final ytVideoId = _extractYouTubeVideoId(url);
+    final isYouTube = ytVideoId != null;
 
-  // The live file lives on another host and sends no CORS header, so fetch()
-  // dies and the picture stops. Ask for it on this page's own origin; Flutter
-  // loads the real bytes and the browser treats them as same-origin.
-  function leotenaShouldProxy(raw) {
-    try {
-      var u = new URL(raw, location.href);
-      if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
-      if (u.host === location.host) return false;
-      var path = u.pathname.toLowerCase();
-      if (/\.(m3u8|m3u|mpd|ts|mp4|m4v|mkv|webm|aac|pdf)$/.test(path)) return true;
-      if (/\/\d{6,}\/\d{6,}\//.test(path)) return true;
-      return false;
-    } catch (e) {
-      return false;
-    }
-  }
-  function leotenaWrap(raw) {
-    var abs = new URL(raw, location.href).href;
-    return location.origin + '/__leotena_proxy?src=' + encodeURIComponent(abs);
-  }
-  function leotenaUrlOf(input) {
-    if (!input) return '';
-    if (typeof input === 'string') return input;
-    if (input.url) return String(input.url);
-    try { return String(input); } catch (e) { return ''; }
-  }
-  var nativeFetch = window.fetch ? window.fetch.bind(window) : null;
-  if (nativeFetch) {
-    window.fetch = function (input, init) {
-      try {
-        var url = leotenaUrlOf(input);
-        if (url && leotenaShouldProxy(url)) {
-          var wrapped = leotenaWrap(url);
-          if (typeof input === 'string' || !input.url) return nativeFetch(wrapped, init);
-          return nativeFetch(new Request(wrapped, input), init);
+    final webView = InAppWebView(
+      key: ValueKey('${_isMediaStream ? 'media' : isYouTube ? 'youtube' : 'embed'}|$url'),
+      initialUrlRequest: (kIsWeb || (!_isMediaStream && !isYouTube))
+          ? URLRequest(
+              url: WebUri(targetUri),
+              headers: kIsWeb ? null : _webViewLoadHeaders(headers, targetUri),
+            )
+          : null,
+      initialData: (!kIsWeb && isYouTube)
+          ? InAppWebViewInitialData(
+              data: _youtubeEmbedHtml(ytVideoId),
+              baseUrl: WebUri('https://www.youtube.com'),
+              historyUrl: WebUri('https://www.youtube.com'),
+              mimeType: 'text/html',
+              encoding: 'utf-8',
+            )
+          : (!kIsWeb && _isMediaStream)
+              ? InAppWebViewInitialData(
+                  data: _shakaHtml(widget.source, headers),
+                  baseUrl: WebUri(_documentBase(url, headers)),
+                  historyUrl: WebUri(_documentBase(url, headers)),
+                  mimeType: 'text/html',
+                  encoding: 'utf-8',
+                )
+              : null,
+      initialSettings: settings,
+      initialUserScripts: null,
+      onWebViewCreated: (controller) {
+        widget.controller._web = controller;
+        _bindHandlers(controller);
+      },
+      onEnterFullscreen: (controller) async {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      },
+      onExitFullscreen: (controller) async {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+        ]);
+        await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      },
+      shouldInterceptRequest: null,
+      onLoadStart: (_, _) {
+        _onState(playing: false, buffering: true);
+      },
+      onLoadStop: (controller, loadedUrl) async {
+        _onState(playing: true, buffering: false);
+        _onHumanCheck(false);
+        // Backend-delivered fix script (see playerPolicy.webViewScript).
+        await _runPolicyScript(controller);
+        Future<void>.delayed(const Duration(milliseconds: 1500), () {
+          if (mounted) _runPolicyScript(controller);
+        });
+      },
+      onReceivedError: (_, request, error) {
+        final isMain = request.isForMainFrame ?? true;
+        if (isMain && !_isMediaStream) {
+          _onError(error.description);
         }
-      } catch (e) {}
-      return nativeFetch(input, init);
-    };
-  }
-  var nativeOpen = XMLHttpRequest.prototype.open;
-  XMLHttpRequest.prototype.open = function (method, url) {
-    var next = url;
-    try {
-      if (typeof url === 'string' && leotenaShouldProxy(url)) next = leotenaWrap(url);
-    } catch (e) {}
-    var args = [method, next];
-    for (var i = 2; i < arguments.length; i++) args.push(arguments[i]);
-    return nativeOpen.apply(this, args);
-  };
-  function patchRecaptcha(api) {
-    if (!api || api.__leotenaPatched) return api;
-    try {
-      var ex = api.execute && api.execute.bind(api);
-      if (ex) {
-        api.execute = function () {
-          try { return ex.apply(api, arguments); }
-          catch (e) { return undefined; }
-        };
-      }
-      api.__leotenaPatched = true;
-    } catch (_) {}
-    return api;
-  }
-  var currentCaptcha;
-  try {
-    Object.defineProperty(window, 'grecaptcha', {
-      configurable: true,
-      enumerable: true,
-      get: function () { return currentCaptcha; },
-      set: function (v) { currentCaptcha = patchRecaptcha(v); }
-    });
-  } catch (_) {}
-
-  // Capture every Shaka Player created by the embed page so quality/language
-  // controls can drive it from Flutter.
-  function hookShaka() {
-    if (!window.shaka || !window.shaka.Player || window.shaka.Player.__leotenaHooked) {
-      return !!(window.shaka && window.shaka.Player);
-    }
-    try {
-      var Orig = window.shaka.Player;
-      var Wrapped = class extends Orig {
-        constructor() {
-          super(...arguments);
-          window.__leotenaShaka = this;
-          window.__leotenaShakas.push(this);
-        }
-      };
-      Object.keys(Orig).forEach(function (k) {
-        try { Wrapped[k] = Orig[k]; } catch (_) {}
-      });
-      if (Orig.isBrowserSupported) Wrapped.isBrowserSupported = function () { return Orig.isBrowserSupported(); };
-      Wrapped.__leotenaHooked = true;
-      window.shaka.Player = Wrapped;
-      return true;
-    } catch (_) {
-      try {
-        var Orig2 = window.shaka.Player;
-        var old = Orig2;
-        window.shaka.Player = function () {
-          var inst = new old();
-          window.__leotenaShaka = inst;
-          window.__leotenaShakas.push(inst);
-          return inst;
-        };
-        window.shaka.Player.prototype = old.prototype;
-        window.shaka.Player.isBrowserSupported = old.isBrowserSupported.bind(old);
-        window.shaka.Player.__leotenaHooked = true;
-        return true;
-      } catch (__) {
-        return false;
-      }
-    }
-  }
-  var tries = 0;
-  var timer = setInterval(function () {
-    if (hookShaka() || ++tries > 80) clearInterval(timer);
-  }, 120);
-})();
-''',
-                  injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
-                  forMainFrameOnly: false,
-                ),
-              ]),
-        onWebViewCreated: (controller) {
-          widget.controller._web = controller;
-          _bindHandlers(controller);
-        },
-        shouldInterceptRequest: _isMediaStream
-            ? null
-            : (_, request) => _proxyBlockedStream(request, pageOrigin, userAgent),
-        onLoadStart: (_, _) {
-          _onState(playing: false, buffering: true);
-        },
-        onLoadStop: (controller, loadedUrl) async {
-          if (_isMediaStream) return;
-          final page = await _classifyEmbedPage(controller);
-          if (page == _EmbedPage.forbidden) {
-            _onHumanCheck(false);
-            _onError(
-              'Seva ya stream imezuia ufikiaji (403). '
-              'Weka URL halisi ya .m3u8/.mpd kwenye LeoAdmin.',
-            );
-            return;
-          }
-          if (page == _EmbedPage.captcha) {
-            await _prepareCaptchaPage(controller);
-            _onState(playing: false, buffering: false);
-            _onHumanCheck(true);
-            return;
-          }
-          _onHumanCheck(false);
-          await _injectEmbedHelpers(controller);
-          _onState(playing: true, buffering: false);
-          _onLanguages(const ['sw', 'en']);
-          _onQualities(const ['360p', '480p', '720p', '1080p', 'Auto']);
-          _onLanguageChanged('sw');
-          _onQualityChanged('360p');
-        },
-        onReceivedError: (_, request, error) {
-          final isMain = request.isForMainFrame ?? true;
-          if (isMain && !_isMediaStream) {
-            _onError(error.description);
-          }
-        },
+      },
         onReceivedHttpError: (_, request, response) {
           final isMain = request.isForMainFrame ?? true;
           if (!isMain) return;
@@ -467,8 +455,27 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
             debugPrint('WebPlayer: $text');
           }
         },
-      ),
+      );
+
+    return ColoredBox(
+      color: Colors.black,
+      child: kIsWeb
+          ? IgnorePointer(
+              ignoring: widget.controlsVisible,
+              child: webView,
+            )
+          : webView,
     );
+  }
+
+  Future<void> _runPolicyScript(InAppWebViewController controller) async {
+    final script = widget.source.policy.webViewScript;
+    if (script.isEmpty) return;
+    try {
+      await controller.evaluateJavascript(
+        source: '(function(){try{\n$script\n}catch(e){}})();',
+      );
+    } catch (_) {}
   }
 
   /// The channel page fetches the live playlist from another host. That host
@@ -515,6 +522,7 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
       'User-Agent': userAgent,
       'Accept': _requestHeader(request.headers, 'accept') ?? '*/*',
       'Referer': _requestHeader(request.headers, 'referer') ?? '$pageOrigin/',
+      'X-Requested-With': playbackAppPackageMarker,
     };
     if (allowOrigin.isNotEmpty) headers['Origin'] = allowOrigin;
     final range = _requestHeader(request.headers, 'range');
@@ -574,9 +582,11 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
       callback: (args) {
         if (args.isEmpty || args.first is! Map) return null;
         final data = Map<String, dynamic>.from(args.first as Map);
+        final isPlaying = data['playing'] as bool? ?? false;
+        final isBuffering = isPlaying ? false : (data['buffering'] as bool? ?? false);
         _onState(
-          playing: data['playing'] as bool?,
-          buffering: data['buffering'] as bool?,
+          playing: isPlaying,
+          buffering: isBuffering,
           position: (data['position'] as num?)?.toDouble(),
           duration: (data['duration'] as num?)?.toDouble(),
         );
@@ -609,6 +619,13 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
       handlerName: 'playerError',
       callback: (args) {
         _onError(args.isEmpty ? 'Video haikuweza kuchezwa.' : args.first.toString());
+        return null;
+      },
+    );
+    controller.addJavaScriptHandler(
+      handlerName: 'toggleControls',
+      callback: (args) {
+        widget.onToggleControls?.call();
         return null;
       },
     );
@@ -708,7 +725,7 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
     'iframe,video,.video-js,player,.player,#player,#vjs_video_3,canvas{position:fixed!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;border:0!important;background:#000!important;z-index:1!important;opacity:1!important;visibility:visible!important}',
     'video,canvas{object-fit:contain!important;object-position:center center!important;transform:none!important}',
     'video{pointer-events:none!important}',
-    'header,nav,footer,.ads,.ad,.banner,.navbar,.top-bar,.bottom-bar{display:none!important}'
+    'header,nav,footer,.ads,.ad,.banner,.navbar,.top-bar,.bottom-bar,#chat,#chatframe,ytd-live-chat-frame,.ytp-pause-overlay,#comments{display:none!important}'
   ].join('');
   document.documentElement.appendChild(css);
 
@@ -939,16 +956,59 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
   }
 
   String _shakaHtml(PlaybackSource source, Map<String, String> headers) {
-    final sourceJson = jsonEncode(source.url.trim());
+    var rawStreamUrl = source.url.trim();
+    // Start quality comes from the backend player policy (480p unless changed).
+    final startQuality = source.quality;
+    final startHeight = startQuality.toLowerCase() == 'auto'
+        ? 720
+        : (int.tryParse(startQuality.replaceAll(RegExp(r'[^0-9]'), '')) ?? 480);
+    final startBitrate = startHeight <= 240
+        ? 600000
+        : startHeight <= 360
+            ? 1200000
+            : startHeight <= 480
+                ? 2200000
+                : startHeight <= 720
+                    ? 4000000
+                    : 7000000;
+
+    final sourceJson = jsonEncode(rawStreamUrl);
     final headersJson = jsonEncode(headers);
     final clearKeys = <String, String>{};
-    if (source.drm == ChannelDrm.clearkey) {
-      final parts = source.clearKey.split(':');
-      if (parts.length == 2 && parts[0].trim().isNotEmpty && parts[1].trim().isNotEmpty) {
-        // Shaka expects hex KID/key without dashes.
-        final kid = parts[0].trim().replaceAll('-', '').toLowerCase();
-        final key = parts[1].trim().replaceAll('-', '').toLowerCase();
+    void addKey(String rawKid, String rawK) {
+      final kid = rawKid.trim().replaceAll('-', '').toLowerCase();
+      final key = rawK.trim().replaceAll('-', '').toLowerCase();
+      if (kid.isNotEmpty && key.isNotEmpty) {
         clearKeys[kid] = key;
+      }
+    }
+
+    final rawKeys = source.clearKey.trim();
+    if (rawKeys.isNotEmpty) {
+      if (rawKeys.startsWith('{') || rawKeys.startsWith('[')) {
+        try {
+          final decoded = jsonDecode(rawKeys);
+          if (decoded is Map && decoded['keys'] is List) {
+            for (final item in decoded['keys'] as List) {
+              if (item is Map) {
+                addKey(item['kid']?.toString() ?? '', item['k']?.toString() ?? '');
+              }
+            }
+          } else if (decoded is Map) {
+            decoded.forEach((k, v) => addKey(k.toString(), v.toString()));
+          }
+        } catch (_) {}
+      }
+      if (clearKeys.isEmpty) {
+        final pairs = rawKeys.split(RegExp(r'[;,|]'));
+        for (final pair in pairs) {
+          final p = pair.trim();
+          if (p.isEmpty) continue;
+          final parts = p.split(':');
+          if (parts.length == 2) {
+            addKey(parts[0], parts[1]);
+          }
+        }
       }
     }
     final clearKeysJson = jsonEncode(clearKeys);
@@ -958,11 +1018,13 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
 <html>
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="no-referrer">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
   <style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000}
     video{position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;object-position:center;background:#000;pointer-events:none}
   </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mux.js/6.0.1/mux.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/shaka-player@4.16.12/dist/shaka-player.compiled.js"></script>
 </head>
 <body>
@@ -973,7 +1035,7 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
     let lastStateAt = 0;
     let started = false;
     let preferredLang = 'sw';
-    let preferredQuality = '360p';
+    let preferredQuality = '$startQuality';
     let isBuffering = true;
     const requestHeaders = $headersJson;
 
@@ -1069,9 +1131,9 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
         });
         return true;
       }
-      const target = parseInt(preferredQuality, 10) || 360;
+      const target = parseInt(preferredQuality, 10) || $startHeight;
       player.configure({
-        abr: { enabled: false, restrictions: { maxHeight: target, maxBandwidth: target <= 360 ? 900000 : (target <= 480 ? 1600000 : 8000000) } }
+        abr: { enabled: false, restrictions: { maxHeight: target, maxBandwidth: target <= 360 ? 1200000 : (target <= 480 ? 2200000 : (target <= 720 ? 4000000 : 7000000)) } }
       });
       const pool = tracksForLang(preferredLang);
       const chosen = pickClosestTrack(pool, target);
@@ -1095,7 +1157,7 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
       try { player.selectAudioLanguage(preferredLang); } catch (_) {}
     }
 
-    window.leotenaPlayer = {
+    window.jamboPlayer = window.leotenaPlayer = {
       play: () => unmutePlay(),
       pause: () => video.pause(),
       seek: value => {
@@ -1179,18 +1241,18 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
         player.configure({
           abr: {
             enabled: false,
-            restrictions: { maxHeight: 360, maxBandwidth: 900000 }
+            restrictions: { maxHeight: $startHeight, maxBandwidth: $startBitrate }
           },
           preferredAudioLanguage: 'sw',
           preferredTextLanguage: 'sw',
           streaming: {
-            bufferingGoal: 40,
-            rebufferingGoal: 4,
-            bufferBehind: 30,
+            bufferingGoal: 25,
+            rebufferingGoal: 1,
+            bufferBehind: 20,
             stallEnabled: true,
-            stallThreshold: 0.5,
+            stallThreshold: 0.3,
             gapDetectionThreshold: 0.5,
-            retryParameters: { maxAttempts: 8, baseDelay: 400, backoffFactor: 1.5, timeout: 20000 }
+            retryParameters: { maxAttempts: 8, baseDelay: 300, backoffFactor: 1.3, timeout: 15000 }
           },
           manifest: {
             retryParameters: { maxAttempts: 8, baseDelay: 400, backoffFactor: 1.5, timeout: 15000 }
@@ -1200,7 +1262,7 @@ class _WebStreamPlayerState extends State<WebStreamPlayer> {
         await player.load($sourceJson);
         started = true;
         isBuffering = false;
-        applyQuality('360p', false);
+        applyQuality('$startQuality', false);
         emitTracks();
         emitState(true);
         await unmutePlay();
@@ -1267,7 +1329,7 @@ bool _looksLikeMediaUrl(String raw) {
 String _pageOrigin(String raw) {
   final uri = Uri.tryParse(raw.trim());
   if (uri == null || !uri.hasScheme || uri.host.isEmpty) {
-    return 'https://localhost/';
+    return '';
   }
   return '${uri.scheme}://${uri.host}/';
 }
@@ -1283,7 +1345,7 @@ String? _headerValue(Map<String, String> headers, String name) {
 
 /// WebView rejects several default headers, including Origin. User-Agent is
 /// set on the WebView. Referer is sent with the gateway page request.
-Map<String, String> _webViewLoadHeaders(Map<String, String> headers) {
+Map<String, String> _webViewLoadHeaders(Map<String, String> headers, [String targetUri = '']) {
   const drop = {
     'connection',
     'user-agent',
@@ -1293,11 +1355,15 @@ Map<String, String> _webViewLoadHeaders(Map<String, String> headers) {
     'keep-alive',
     'origin',
   };
-  return {
+  final result = <String, String>{
     for (final entry in headers.entries)
       if (!drop.contains(entry.key.toLowerCase()) && entry.value.trim().isNotEmpty)
         entry.key: entry.value,
   };
+  if (!_isPublicEmbedService(targetUri)) {
+    result.putIfAbsent('X-Requested-With', () => playbackAppPackageMarker);
+  }
+  return result;
 }
 
 /// Same-origin stand-in created by the page script: `/__leotena_proxy?src=`.

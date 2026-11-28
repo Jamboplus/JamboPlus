@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -110,6 +111,29 @@ Future<void> openChannelEditor(
   final description = TextEditingController(text: channel?['description'] as String? ?? '');
   final stream = TextEditingController(text: channel?['streamUrl'] as String? ?? '');
   final clearKey = TextEditingController(text: channel?['drmClearKey'] as String? ?? '');
+  var refVal = (channel?['streamReferer'] as String? ?? '').trim();
+  var origVal = (channel?['streamOrigin'] as String? ?? '').trim();
+  var uaVal = (channel?['streamUserAgent'] as String? ?? '').trim();
+  final licenseRaw = (channel?['drmLicenseUrl'] as String? ?? '').trim();
+  if (licenseRaw.startsWith('{')) {
+    try {
+      final decoded = jsonDecode(licenseRaw);
+      if (decoded is Map) {
+        if (refVal.isEmpty) {
+          refVal = decoded['ref']?.toString() ?? decoded['referer']?.toString() ?? '';
+        }
+        if (origVal.isEmpty) {
+          origVal = decoded['orig']?.toString() ?? decoded['origin']?.toString() ?? '';
+        }
+        if (uaVal.isEmpty) {
+          uaVal = decoded['ua']?.toString() ?? decoded['userAgent']?.toString() ?? '';
+        }
+      }
+    } catch (_) {}
+  }
+  final referer = TextEditingController(text: refVal);
+  final origin = TextEditingController(text: origVal);
+  final userAgent = TextEditingController(text: uaVal);
   var category = channel?['category'] as String? ?? 'Bure';
   if (!kChannelCategories.contains(category)) category = kChannelCategories.first;
   var player = channel?['playerEngine'] as String? ?? 'exoplayer';
@@ -156,7 +180,21 @@ Future<void> openChannelEditor(
           adminFieldLabel('URL ya Kituo'),
           adminTextField(controller: stream, hint: 'https://stream…m3u8'),
           const SizedBox(height: 14),
-          adminFieldLabel('Player'),
+          adminFieldLabel('Referer'),
+          adminTextField(controller: referer, hint: 'https://tovuti-ya-chanzo.com/'),
+          const SizedBox(height: 14),
+          adminFieldLabel('Origin'),
+          adminTextField(controller: origin, hint: 'https://tovuti-ya-chanzo.com'),
+          const SizedBox(height: 6),
+          Text(
+            'Hiari. Zikijazwa, player itazituma kila inapopakia kituo hiki. '
+            'Ukijaza moja tu, nyingine hujazwa yenyewe.',
+            style: AdminTheme.body(11, color: AdminColors.textHint),
+          ),
+          const SizedBox(height: 14),
+          adminFieldLabel('User Agent'),
+          adminTextField(controller: userAgent, hint: 'Hiari — acha tupu kutumia ya kawaida'),
+          const SizedBox(height: 14),          adminFieldLabel('Player'),
           DropdownButtonFormField<String>(
             initialValue: player,
             dropdownColor: AdminColors.surfaceLight,
@@ -166,36 +204,42 @@ Future<void> openChannelEditor(
               DropdownMenuItem(value: 'shaka', child: Text('Shaka')),
               DropdownMenuItem(value: 'webview', child: Text('WebView')),
             ],
-            onChanged: (v) => setLocal(() => player = v ?? player),
+            onChanged: (v) => setLocal(() {
+              player = v ?? player;
+              if (player == 'webview') drm = 'none';
+            }),
           ),
-          const SizedBox(height: 14),
-          adminFieldLabel('DRM'),
-          DropdownButtonFormField<String>(
-            initialValue: drm,
-            dropdownColor: AdminColors.surfaceLight,
-            style: AdminTheme.body(14, color: AdminColors.textPrimary),
-            items: const [
-              DropdownMenuItem(value: 'none', child: Text('Hakuna')),
-              DropdownMenuItem(value: 'clearkey', child: Text('ClearKey')),
-              DropdownMenuItem(value: 'widevine', child: Text('Widevine')),
-            ],
-            onChanged: (v) => setLocal(() => drm = v ?? drm),
-          ),
-          if (drm == 'widevine') ...[
-            const SizedBox(height: 8),
-            Text(
-              'Widevine hupata leseni moja kwa moja kutoka URL ya kituo — hakuna haja ya kuweka data zaidi.',
-              style: AdminTheme.body(11, color: AdminColors.textHint),
-            ),
-          ],
-          if (drm == 'clearkey') ...[
+          if (player != 'webview') ...[
             const SizedBox(height: 14),
-            adminFieldLabel('Funguo ya ClearKey (keyId:key)'),
-            adminTextField(
-              controller: clearKey,
-              hint: '9eb4050deb18485bbba2e9358c988e39:6dc75f6d…',
+            adminFieldLabel('DRM'),
+            DropdownButtonFormField<String>(
+              initialValue: drm,
+              dropdownColor: AdminColors.surfaceLight,
+              style: AdminTheme.body(14, color: AdminColors.textPrimary),
+              items: const [
+                DropdownMenuItem(value: 'none', child: Text('Hakuna')),
+                DropdownMenuItem(value: 'clearkey', child: Text('ClearKey')),
+                DropdownMenuItem(value: 'widevine', child: Text('Widevine')),
+              ],
+              onChanged: (v) => setLocal(() => drm = v ?? drm),
             ),
+            if (drm == 'widevine') ...[
+              const SizedBox(height: 8),
+              Text(
+                'Widevine hupata leseni moja kwa moja kutoka URL ya kituo — hakuna haja ya kuweka data zaidi.',
+                style: AdminTheme.body(11, color: AdminColors.textHint),
+              ),
+            ],
+            if (drm == 'clearkey') ...[
+              const SizedBox(height: 14),
+              adminFieldLabel('Funguo ya ClearKey (keyId:key)'),
+              adminTextField(
+                controller: clearKey,
+                hint: '9eb4050deb18485bbba2e9358c988e39:6dc75f6d…',
+              ),
+            ],
           ],
+
           adminSwitchTile(
             title: 'Malipo',
             subtitle: premium
@@ -224,6 +268,7 @@ Future<void> openChannelEditor(
                 saving = true;
                 formError = null;
               });
+              final (refererOut, originOut) = _normalizeReferOrigin(referer.text, origin.text);
               final body = {
                 'name': name.text.trim(),
                 'image': image.text.trim(),
@@ -231,9 +276,12 @@ Future<void> openChannelEditor(
                 'description': description.text.trim(),
                 'streamUrl': stream.text.trim(),
                 'playerEngine': player,
-                'drmType': drm,
+                'drmType': player == 'webview' ? 'none' : drm,
                 'drmLicenseUrl': '',
-                'drmClearKey': drm == 'clearkey' ? clearKey.text.trim() : '',
+                'drmClearKey': (player != 'webview' && drm == 'clearkey') ? clearKey.text.trim() : '',
+                'streamReferer': refererOut,
+                'streamOrigin': originOut,
+                'streamUserAgent': userAgent.text.trim(),
                 'isPremium': premium,
                 'isLive': live,
                 'enabled': enabled,
@@ -336,7 +384,10 @@ class _ChannelTile extends StatelessWidget {
           premium ? 'MALIPO' : 'BURE',
           color: premium ? AdminColors.warning : AdminColors.info,
         ),
-        StatusBadge('DRM $drm', color: AdminColors.textSecondary),
+        if ((channel['playerEngine'] as String? ?? '') == 'webview')
+          const StatusBadge('WebView', color: AdminColors.info)
+        else
+          StatusBadge('DRM $drm', color: AdminColors.textSecondary),
         StatusBadge(
           enabled ? 'Hai' : 'Zimwa',
           color: enabled ? AdminColors.green : AdminColors.textHint,
@@ -417,10 +468,33 @@ class _ChannelThumb extends StatelessWidget {
       height: 48,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [AdminColors.navyMid, Color(0xFF2C6DB5)]),
+        color: AdminColors.navyMid,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(letter, style: AdminTheme.body(16, color: Colors.white, weight: FontWeight.w800)),
     );
   }
+}
+
+/// Keeps what the admin typed, and fills in the missing half: Origin is the
+/// scheme + host of the Referer, and Referer defaults to the origin plus a trailing slash.
+(String, String) _normalizeReferOrigin(String rawReferer, String rawOrigin) {
+  var referer = rawReferer.trim();
+  var origin = rawOrigin.trim();
+  String? originOf(String url) {
+    final uri = Uri.tryParse(url.contains('://') ? url : 'https://');
+    if (uri == null || uri.host.isEmpty) return null;
+    return '://';
+  }
+
+  if (origin.isNotEmpty) {
+    origin = originOf(origin) ?? origin;
+  }
+  if (origin.isEmpty && referer.isNotEmpty) {
+    origin = originOf(referer) ?? '';
+  }
+  if (referer.isEmpty && origin.isNotEmpty) {
+    referer = '/';
+  }
+  return (referer, origin);
 }

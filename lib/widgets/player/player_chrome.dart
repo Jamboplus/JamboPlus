@@ -157,11 +157,7 @@ class ChannelArt extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gradient = const LinearGradient(
-      colors: [PlayerColors.navy, PlayerColors.navyMid],
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-    );
+    const fill = PlayerColors.navy;
     return ClipRRect(
       borderRadius: borderRadius,
       child: SizedBox(
@@ -169,7 +165,7 @@ class ChannelArt extends StatelessWidget {
         height: height,
         child: channel.image.isEmpty
             ? DecoratedBox(
-                decoration: BoxDecoration(gradient: gradient),
+                decoration: BoxDecoration(color: fill),
                 child: Center(
                   child: Text(
                     channel.name.isEmpty
@@ -185,9 +181,9 @@ class ChannelArt extends StatelessWidget {
                 height: height,
                 fit: fit,
                 fadeInDuration: const Duration(milliseconds: 350),
-                placeholder: (_, _) => DecoratedBox(decoration: BoxDecoration(gradient: gradient)),
+                placeholder: (_, _) => DecoratedBox(decoration: BoxDecoration(color: fill)),
                 errorWidget: (_, _, _) => DecoratedBox(
-                  decoration: BoxDecoration(gradient: gradient),
+                  decoration: BoxDecoration(color: fill),
                   child: const Center(
                     child: Icon(Icons.tv_rounded, color: Colors.white70),
                   ),

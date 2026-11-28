@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -5,6 +7,12 @@ import '../config/admin_api_config.dart';
 import '../../models/admin_models.dart';
 
 const _tokenKey = 'jamboad_admin_token_v2';
+const _expiryKey = 'jamboad_admin_expires_at_v1';
+
+/// Admin sessions last exactly this long from login (the server enforces it too).
+const adminSessionDuration = Duration(hours: 24);
+
+const _defaultAdminEmail = 'jamboplus@gmail.com';
 
 class AdminApi {
   AdminApi()
@@ -22,37 +30,80 @@ class AdminApi {
 
   final Dio _dio;
   String? _token;
+  DateTime? _expiresAt;
   String? adminEmail;
+
+  /// Called when the server rejects the saved session (expired / invalid).
+  void Function()? onSessionExpired;
 
   String get baseUrl => AdminApiConfig.baseUrl;
   String? get token => _token;
-  bool get isAuthenticated => _token != null && _token!.isNotEmpty;
+  DateTime? get expiresAt => _expiresAt;
 
-  Future<void> loadToken() async {
+  /// True once the 24 hour session has run out.
+  bool get isExpired => _expiresAt != null && !DateTime.now().isBefore(_expiresAt!);
+  bool get isAuthenticated => _token != null && _token!.isNotEmpty && !isExpired;
+
+  /// Restores the saved session. Returns true when a saved session existed but was
+  /// discarded because its 24 hours were up.
+  Future<bool> loadToken() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       _token = prefs.getString(_tokenKey);
+      final storedExpiry = prefs.getString(_expiryKey);
+      _expiresAt =
+          (storedExpiry != null ? DateTime.tryParse(storedExpiry)?.toLocal() : null) ??
+              _tokenExpiry(_token);
       // Drop legacy tokens from older local/dev servers
       await prefs.remove('jamboad_admin_token');
     } catch (_) {
       _token = null;
+      _expiresAt = null;
     }
+    // A saved session older than 24 hours (or with no readable expiry) is never reused.
+    if (_token != null && (_expiresAt == null || isExpired)) {
+      await clearToken();
+      return true;
+    }
+    return false;
   }
 
-  Future<void> saveToken(String token) async {
+  /// Reads `exp` from the JWT so the expiry is known even if it was not stored.
+  static DateTime? _tokenExpiry(String? token) {
+    if (token == null) return null;
+    final parts = token.split('.');
+    if (parts.length != 3) return null;
+    try {
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(parts[1]))),
+      );
+      final exp = payload is Map ? payload['exp'] : null;
+      if (exp is num) {
+        return DateTime.fromMillisecondsSinceEpoch(exp.toInt() * 1000);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<void> saveToken(String token, {DateTime? expiresAt}) async {
     _token = token;
+    _expiresAt =
+        expiresAt ?? _tokenExpiry(token) ?? DateTime.now().add(adminSessionDuration);
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_tokenKey, token);
+      await prefs.setString(_expiryKey, _expiresAt!.toUtc().toIso8601String());
     } catch (_) {}
   }
 
   Future<void> clearToken() async {
     _token = null;
+    _expiresAt = null;
     adminEmail = null;
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_tokenKey);
+      await prefs.remove(_expiryKey);
       await prefs.remove('jamboad_admin_token');
     } catch (_) {}
   }
@@ -69,11 +120,10 @@ class AdminApi {
       final serverMsg =
           data is Map ? data['error']?.toString().toLowerCase() ?? '' : '';
       if (serverMsg.contains('credential')) {
-        throw ApiException(
-          'Barua pepe au nenosiri si sahihi',
-          statusCode: 401,
-        );
+        throw ApiException('Nenosiri si sahihi', statusCode: 401);
       }
+      // The saved session was rejected (24h limit reached or token invalid).
+      onSessionExpired?.call();
       throw ApiException('Session imeisha. Ingia tena.', statusCode: 401);
     }
 
@@ -102,16 +152,36 @@ class AdminApi {
     }
   }
 
-  Future<Map<String, dynamic>> login(String email, String password) async {
+  /// Password-only login. The server picks the admin that owns the password.
+  Future<Map<String, dynamic>> login(String password) async {
     return _wrap(() async {
-      final res = await _dio.post<Map<String, dynamic>>(
-        '/v1/admin/login',
-        data: {'email': email, 'password': password},
-      );
+      Response<Map<String, dynamic>> res;
+      try {
+        res = await _dio.post<Map<String, dynamic>>(
+          '/v1/admin/login',
+          data: {'password': password},
+        );
+      } on DioException catch (e) {
+        // Servers that have not been updated yet still want an email too.
+        final msg = e.response?.data is Map
+            ? (e.response!.data as Map)['error']?.toString().toLowerCase() ?? ''
+            : '';
+        if (e.response?.statusCode == 400 && msg.contains('email')) {
+          res = await _dio.post<Map<String, dynamic>>(
+            '/v1/admin/login',
+            data: {'email': _defaultAdminEmail, 'password': password},
+          );
+        } else {
+          rethrow;
+        }
+      }
       final data = res.data!;
-      await saveToken(data['token'] as String);
+      await saveToken(
+        data['token'] as String,
+        expiresAt: DateTime.tryParse(data['expiresAt'] as String? ?? '')?.toLocal(),
+      );
       final admin = data['admin'] as Map<String, dynamic>?;
-      adminEmail = admin?['email'] as String? ?? email;
+      adminEmail = admin?['email'] as String?;
       return data;
     });
   }

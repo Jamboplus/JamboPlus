@@ -16,9 +16,15 @@ void main() {
       ),
       isFalse,
     );
+    // Any embed.php / player.php / v2 player page is resolved, with or without
+    // the app + key query.
     expect(
       EmbedApiResolver.isEmbedApiPlayer('https://sokamax.live/embed.php?app=1'),
-      isFalse,
+      isTrue,
+    );
+    expect(
+      EmbedApiResolver.isEmbedApiPlayer('https://sokamax.live/v2/player?id=7'),
+      isTrue,
     );
   });
 

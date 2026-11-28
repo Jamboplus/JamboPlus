@@ -131,8 +131,7 @@ class _AllChannelsScreenState extends ConsumerState<AllChannelsScreen> {
                           vertical: 8,
                         ),
                         decoration: BoxDecoration(
-                          gradient: isActive ? AppColors.primaryGradient : null,
-                          color: isActive ? null : AppColors.surface,
+                          color: isActive ? AppColors.primaryIndigo : AppColors.surface,
                           borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
@@ -168,11 +167,7 @@ class _AllChannelsScreenState extends ConsumerState<AllChannelsScreen> {
                         alignment: Alignment.centerRight,
                         child: Container(
                           padding: const EdgeInsets.only(left: 24, right: 12),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Colors.transparent, AppColors.background],
-                            ),
-                          ),
+                          decoration: const BoxDecoration(color: AppColors.background),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -329,7 +324,7 @@ class _ToggleButton extends StatelessWidget {
         duration: const Duration(milliseconds: 250),
         padding: const EdgeInsets.all(10),
         decoration: BoxDecoration(
-          gradient: isActive ? AppColors.primaryGradient : null,
+          color: isActive ? AppColors.primaryIndigo : null,
           borderRadius: BorderRadius.circular(12),
         ),
         child: Icon(

@@ -103,25 +103,25 @@ class DashboardScreen extends StatelessWidget {
                     label: 'Watumiaji',
                     value: '${state.userCount}',
                     icon: Icons.people_rounded,
-                    gradient: const [Color(0xFF1D4A82), Color(0xFF3A86C9)],
+                    color: AdminColors.surfaceLight,
                   ),
                   _KpiCard(
                     label: 'Premium',
                     value: '${state.premiumCount}',
                     icon: Icons.workspace_premium_rounded,
-                    gradient: const [Color(0xFF0A7D4A), Color(0xFF19B26B)],
+                    color: AdminColors.surfaceLight,
                   ),
                   _KpiCard(
                     label: 'Vituo LIVE',
                     value: '${state.liveChannelCount}',
                     icon: Icons.live_tv_rounded,
-                    gradient: const [Color(0xFF5B2A86), Color(0xFF9B59B6)],
+                    color: AdminColors.surfaceLight,
                   ),
                   _KpiCard(
                     label: 'Malipo leo',
                     value: '${state.todayTransactions}',
                     icon: Icons.payments_rounded,
-                    gradient: const [Color(0xFF0F2748), Color(0xFF1D4A82)],
+                    color: AdminColors.surfaceLight,
                   ),
                 ],
               );
@@ -207,11 +207,7 @@ class _HeroBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0A7D4A), Color(0xFF19B26B), Color(0xFF1D4A82)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: AdminColors.green,
         borderRadius: BorderRadius.circular(22),
         boxShadow: [
           BoxShadow(
@@ -338,14 +334,7 @@ class _ContentChart extends StatelessWidget {
                     ),
                     belowBarData: BarAreaData(
                       show: true,
-                      gradient: LinearGradient(
-                        colors: [
-                          AdminColors.green.withValues(alpha: 0.35),
-                          AdminColors.green.withValues(alpha: 0.02),
-                        ],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
+                      color: AdminColors.green.withValues(alpha: 0.15),
                     ),
                   ),
                 ],
@@ -454,24 +443,21 @@ class _KpiCard extends StatelessWidget {
     required this.label,
     required this.value,
     required this.icon,
-    required this.gradient,
+    required this.color,
   });
 
   final String label;
   final String value;
   final IconData icon;
-  final List<Color> gradient;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(colors: gradient, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        color: color,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: [
-          BoxShadow(color: gradient.first.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, 8)),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

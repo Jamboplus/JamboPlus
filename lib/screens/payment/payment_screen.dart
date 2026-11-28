@@ -388,7 +388,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              gradient: AppColors.premiumGradient,
+              color: AppColors.accentPurple,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
@@ -449,12 +449,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
                       margin: const EdgeInsets.symmetric(horizontal: 2),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(2),
-                        gradient: isDone || isActive
-                            ? AppColors.primaryGradient
-                            : null,
-                        color: isDone || isActive
-                            ? null
-                            : AppColors.textMuted.withValues(alpha: 0.15),
+                        color: isDone || isActive ? AppColors.primaryIndigo : AppColors.textMuted.withValues(alpha: 0.15),
                       ),
                     ),
                   ),
@@ -467,12 +462,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
                       height: isActive ? 40 : 30,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: isDone || isActive
-                            ? AppColors.primaryGradient
-                            : null,
-                        color: isDone || isActive
-                            ? null
-                            : AppColors.textMuted.withValues(alpha: 0.1),
+                        color: isDone || isActive ? AppColors.primaryIndigo : AppColors.textMuted.withValues(alpha: 0.1),
                         boxShadow: isActive
                             ? [
                                 BoxShadow(
@@ -532,12 +522,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primaryCyan.withValues(alpha: 0.12),
-                    AppColors.primaryIndigo.withValues(alpha: 0.06),
-                  ],
-                ),
+                color: AppColors.primaryCyan.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -722,15 +707,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
                         width: 50,
                         height: 50,
                         decoration: BoxDecoration(
-                          gradient: isSelected
-                              ? LinearGradient(colors: [
-                                  pkg.color,
-                                  pkg.color.withValues(alpha: 0.7),
-                                ])
-                              : null,
-                          color: isSelected
-                              ? null
-                              : pkg.color.withValues(alpha: 0.08),
+                          color: isSelected ? pkg.color : pkg.color.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(15),
                         ),
                         child: Icon(
@@ -808,12 +785,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
                         height: 26,
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          gradient: isSelected
-                              ? LinearGradient(colors: [
-                                  pkg.color,
-                                  pkg.color.withValues(alpha: 0.7),
-                                ])
-                              : null,
+                          color: isSelected ? pkg.color : null,
                           border: isSelected
                               ? null
                               : Border.all(
@@ -847,12 +819,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
             child: Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primaryGreen.withValues(alpha: 0.12),
-                    AppColors.primaryCyan.withValues(alpha: 0.06),
-                  ],
-                ),
+                color: AppColors.primaryGreen.withValues(alpha: 0.12),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -981,12 +948,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primaryIndigo.withValues(alpha: 0.1),
-                    AppColors.accentPurple.withValues(alpha: 0.06),
-                  ],
-                ),
+                color: AppColors.primaryIndigo.withValues(alpha: 0.1),
                 shape: BoxShape.circle,
               ),
               child: const Icon(
@@ -1183,14 +1145,7 @@ class _PaymentScreenState extends ConsumerState<PaymentScreen>
                   opacity: _canProceed ? 1.0 : 0.45,
                   child: Container(
                     decoration: BoxDecoration(
-                      gradient: _canProceed
-                          ? (isLastStep
-                              ? AppColors.premiumGradient
-                              : AppColors.primaryGradient)
-                          : null,
-                      color: _canProceed
-                          ? null
-                          : AppColors.textMuted.withValues(alpha: 0.3),
+                      color: _canProceed ? (isLastStep ? AppColors.accentPurple : AppColors.primaryIndigo) : AppColors.textMuted.withValues(alpha: 0.3),
                       borderRadius: BorderRadius.circular(18),
                       boxShadow: _canProceed
                           ? [
@@ -1474,11 +1429,7 @@ class _PaymentResultDialog extends StatelessWidget {
               height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: success
-                    ? const LinearGradient(
-                        colors: [AppColors.primaryGreen, Color(0xFF34D399)])
-                    : const LinearGradient(
-                        colors: [AppColors.liveRed, Color(0xFFFF6B6B)]),
+                color: success ? AppColors.primaryGreen : AppColors.liveRed,
                 boxShadow: [
                   BoxShadow(
                     color: (success
@@ -1535,10 +1486,7 @@ class _PaymentResultDialog extends StatelessWidget {
               height: 54,
               child: Container(
                 decoration: BoxDecoration(
-                  gradient: success
-                      ? const LinearGradient(
-                          colors: [AppColors.primaryGreen, Color(0xFF34D399)])
-                      : AppColors.primaryGradient,
+                  color: success ? AppColors.primaryGreen : AppColors.primaryIndigo,
                   borderRadius: BorderRadius.circular(16),
                   boxShadow: [
                     BoxShadow(

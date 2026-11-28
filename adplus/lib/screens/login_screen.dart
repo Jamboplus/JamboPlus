@@ -12,31 +12,41 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController();
   final _password = TextEditingController();
   var _obscure = true;
   var _submitting = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // Show why the admin was signed out (e.g. the 24 hour session ended).
+    _error = context.read<AdminState>().authError;
+  }
+
+  @override
   void dispose() {
-    _email.dispose();
     _password.dispose();
     super.dispose();
   }
 
   Future<void> _submit() async {
     if (_submitting) return;
+    if (_password.text.isEmpty) {
+      setState(() => _error = 'Weka nenosiri');
+      return;
+    }
     setState(() {
       _submitting = true;
       _error = null;
     });
-    final ok = await context.read<AdminState>().login(_email.text, _password.text);
+    final ok = await context.read<AdminState>().login(_password.text);
     if (!mounted) return;
     setState(() {
       _submitting = false;
       if (!ok) {
-        _error = context.read<AdminState>().authError ?? 'Barua pepe au nenosiri si sahihi';
+        _error = context.read<AdminState>().authError ?? 'Nenosiri si sahihi';
+        _password.clear();
       }
     });
   }
@@ -47,13 +57,7 @@ class _LoginScreenState extends State<LoginScreen> {
       backgroundColor: AdminColors.bg,
       body: SafeArea(
         child: Container(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [AdminColors.bg, Color(0xFF0A1E3D), AdminColors.surface],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
+          decoration: const BoxDecoration(color: AdminColors.bg),
           child: Center(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -65,9 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: 72,
                     height: 72,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AdminColors.greenDark, AdminColors.green],
-                      ),
+                      color: AdminColors.green,
                       borderRadius: BorderRadius.circular(20),
                       boxShadow: [
                         BoxShadow(
@@ -101,20 +103,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Barua pepe', style: AdminTheme.body(12, color: AdminColors.textHint)),
-                        const SizedBox(height: 8),
-                        TextField(
-                          controller: _email,
-                          keyboardType: TextInputType.emailAddress,
-                          style: AdminTheme.body(14, color: AdminColors.textPrimary),
-                          decoration: const InputDecoration(hintText: 'jamboplus@gmail.com'),
-                        ),
-                        const SizedBox(height: 18),
                         Text('Nenosiri', style: AdminTheme.body(12, color: AdminColors.textHint)),
                         const SizedBox(height: 8),
                         TextField(
                           controller: _password,
+                          autofocus: true,
                           obscureText: _obscure,
+                          enableSuggestions: false,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.go,
+                          autofillHints: const [AutofillHints.password],
                           style: AdminTheme.body(14, color: AdminColors.textPrimary),
                           decoration: InputDecoration(
                             hintText: '••••••••',
@@ -151,6 +149,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                   'Ingia',
                                   style: AdminTheme.body(15, color: Colors.white, weight: FontWeight.w800),
                                 ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          'Session inaisha baada ya masaa 24.',
+                          textAlign: TextAlign.center,
+                          style: AdminTheme.body(11, color: AdminColors.textHint),
                         ),
                       ],
                     ),

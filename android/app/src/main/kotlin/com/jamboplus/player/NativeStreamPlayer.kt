@@ -29,6 +29,7 @@ import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
 import androidx.media3.exoplayer.trackselection.AdaptiveTrackSelection
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.upstream.DefaultBandwidthMeter
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import io.flutter.embedding.engine.FlutterEngine
@@ -37,6 +38,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.view.TextureRegistry
 import org.json.JSONArray
+import okhttp3.OkHttpClient
 import org.json.JSONObject
 
 /**
@@ -74,6 +76,38 @@ class NativeStreamPlayer(
     private var currentLicenseUrl = ""
     private var triedPageHeaders = false
     private var triedOtherFormat = false
+
+    /** Backend player policy (playerPolicy from bootstrap). Missing keys fall back to safe defaults. */
+    private var policy: JSONObject = JSONObject()
+    private var httpClient: OkHttpClient = StreamHttpClient.okHttpClient
+
+    private fun pNum(section: String, key: String, default: Double): Double {
+        val value = policy.optJSONObject(section)?.optDouble(key, default) ?: default
+        return if (value.isFinite()) value else default
+    }
+
+    private fun pInt(section: String, key: String, default: Int): Int = pNum(section, key, default.toDouble()).toInt()
+
+    private fun pLong(section: String, key: String, default: Long): Long = pNum(section, key, default.toDouble()).toLong()
+
+    private fun loadPolicy(raw: String?) {
+        policy = runCatching { JSONObject(raw?.takeIf { it.isNotBlank() } ?: "{}") }.getOrDefault(JSONObject())
+        httpClient = StreamHttpClient.clientFor(
+            connectSec = pLong("network", "connectTimeoutSec", 10),
+            readSec = pLong("network", "readTimeoutSec", 15),
+            writeSec = pLong("network", "writeTimeoutSec", 15),
+            maxPerHost = pInt("network", "maxRequestsPerHost", 10),
+        )
+    }
+
+    private fun policyDefaultQuality(): String {
+        val q = policy.optString("defaultQuality", "").trim()
+        return when {
+            q.isEmpty() -> DEFAULT_QUALITY
+            q.equals("auto", ignoreCase = true) -> "Auto"
+            else -> q
+        }
+    }
 
     private val tick = object : Runnable {
         override fun run() {
@@ -153,10 +187,34 @@ class NativeStreamPlayer(
         }
     }
 
+    private fun extractInlineHeaders(raw: String): Pair<String, Map<String, String>> {
+        val trimmed = raw.trim()
+        if (!trimmed.contains('|')) return Pair(trimmed, emptyMap())
+        val parts = trimmed.split('|')
+        val cleanUrl = parts[0].trim()
+        val headers = LinkedHashMap<String, String>()
+        for (i in 1 until parts.size) {
+            val segment = parts[i].trim()
+            val pairs = segment.split('&')
+            for (pair in pairs) {
+                val idx = pair.indexOf('=')
+                if (idx > 0) {
+                    val k = pair.substring(0, idx).trim()
+                    val v = pair.substring(idx + 1).trim()
+                    if (k.isNotEmpty() && v.isNotEmpty()) {
+                        headers[k] = v
+                    }
+                }
+            }
+        }
+        return Pair(cleanUrl, headers)
+    }
+
     private fun open(call: MethodCall): Long {
         val mine = ++session
-        val url = call.argument<String>("url")?.trim().orEmpty()
-        if (url.isEmpty()) throw IllegalArgumentException("URL is empty")
+        val rawUrl = call.argument<String>("url")?.trim().orEmpty()
+        if (rawUrl.isEmpty()) throw IllegalArgumentException("URL is empty")
+        val (url, inlineHeaders) = extractInlineHeaders(rawUrl)
         @Suppress("UNCHECKED_CAST")
         val incoming = (call.argument<Map<String, Any?>>("headers") ?: emptyMap())
             .mapNotNull { (key, value) ->
@@ -164,11 +222,16 @@ class NativeStreamPlayer(
                 if (key.isBlank() || text.isEmpty()) null else key to text
             }
             .toMap()
-        val headers = PlaybackHttpHeaders.merge(incoming, url)
+        val allIncoming = LinkedHashMap<String, String>().apply {
+            putAll(inlineHeaders)
+            putAll(incoming)
+        }
+        val headers = PlaybackHttpHeaders.merge(allIncoming, url)
+        loadPolicy(call.argument<String>("policy"))
         val drm = call.argument<String>("drm")?.lowercase().orEmpty()
         val clearKey = call.argument<String>("clearKey").orEmpty()
         val licenseUrl = call.argument<String>("licenseUrl").orEmpty()
-        pendingQuality = call.argument<String>("quality")?.takeIf { it.isNotBlank() } ?: "360p"
+        pendingQuality = call.argument<String>("quality")?.takeIf { it.isNotBlank() } ?: policyDefaultQuality()
         pendingLanguage = if ((call.argument<String>("language") ?: "sw").lowercase().startsWith("en")) {
             "en"
         } else {
@@ -198,10 +261,10 @@ class NativeStreamPlayer(
         val selector = DefaultTrackSelector(
             context,
             AdaptiveTrackSelection.Factory(
-                /* minDurationForQualityIncreaseMs = */ 12_000,
-                /* maxDurationForQualityDecreaseMs = */ 8_000,
-                /* minDurationToRetainAfterDiscardMs = */ 15_000,
-                /* bandwidthFraction = */ 0.7f,
+                /* minDurationForQualityIncreaseMs = */ pInt("abr", "minDurationForQualityIncreaseMs", 15_000),
+                /* maxDurationForQualityDecreaseMs = */ pInt("abr", "maxDurationForQualityDecreaseMs", 10_000),
+                /* minDurationToRetainAfterDiscardMs = */ pInt("abr", "minDurationToRetainAfterDiscardMs", 25_000),
+                /* bandwidthFraction = */ pNum("abr", "bandwidthFraction", 0.75).toFloat(),
             ),
         )
         selector.parameters = selector.buildUponParameters()
@@ -215,13 +278,13 @@ class NativeStreamPlayer(
 
         val loadControl = DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                MIN_BUFFER_MS,
-                MAX_BUFFER_MS,
-                BUFFER_FOR_PLAYBACK_MS,
-                BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
+                pInt("buffer", "minBufferMs", 20_000),
+                pInt("buffer", "maxBufferMs", 60_000),
+                pInt("buffer", "startBufferMs", 1_500),
+                pInt("buffer", "rebufferMs", 4_000),
             )
             .setPrioritizeTimeOverSizeThresholds(true)
-            .setBackBuffer(BACK_BUFFER_MS, false)
+            .setBackBuffer(pInt("buffer", "backBufferMs", 0), true)
             .build()
 
         val renderers = DefaultRenderersFactory(context).apply {
@@ -229,7 +292,12 @@ class NativeStreamPlayer(
             setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
         }
 
+        val bandwidthMeter = DefaultBandwidthMeter.Builder(context)
+            .setInitialBitrateEstimate(pLong("abr", "initialBitrateEstimate", 2_500_000))
+            .build()
+
         val player = ExoPlayer.Builder(context)
+            .setBandwidthMeter(bandwidthMeter)
             .setRenderersFactory(renderers)
             .setTrackSelector(selector)
             .setLoadControl(loadControl)
@@ -279,18 +347,26 @@ class NativeStreamPlayer(
                 builder.setMimeType("application/x-mpegurl")
                 builder.setLiveConfiguration(
                     MediaItem.LiveConfiguration.Builder()
-                        .setTargetOffsetMs(4_000)
-                        .setMinOffsetMs(1_000)
-                        .setMaxOffsetMs(8_000)
-                        .setMinPlaybackSpeed(1f)
-                        .setMaxPlaybackSpeed(1f)
+                        .setTargetOffsetMs(pLong("live", "targetOffsetMs", 4_000))
+                        .setMinOffsetMs(pLong("live", "minOffsetMs", 1_000))
+                        .setMaxOffsetMs(pLong("live", "maxOffsetMs", 8_000))
+                        .setMinPlaybackSpeed(pNum("live", "minSpeed", 1.0).toFloat())
+                        .setMaxPlaybackSpeed(pNum("live", "maxSpeed", 1.05).toFloat())
                         .build(),
                 )
             }
             Format.DASH -> builder.setMimeType("application/dash+xml")
             Format.PROGRESSIVE -> {
                 val path = url.substringBefore('?').substringBefore('#').lowercase()
-                if (path.endsWith(".ts")) builder.setMimeType("video/mp2t")
+                when {
+                    path.endsWith(".ts") || path.endsWith(".js") || path.endsWith(".pdf") -> builder.setMimeType("video/mp2t")
+                    path.endsWith(".mp3") -> builder.setMimeType("audio/mpeg")
+                    path.endsWith(".aac") -> builder.setMimeType("audio/aac")
+                    path.endsWith(".m4a") -> builder.setMimeType("audio/mp4")
+                    path.endsWith(".mp4") || path.endsWith(".m4v") -> builder.setMimeType("video/mp4")
+                    path.endsWith(".webm") -> builder.setMimeType("video/webm")
+                    path.endsWith(".mkv") -> builder.setMimeType("video/x-matroska")
+                }
             }
         }
         if (drm == "clearkey" || drm == "clear_key") {
@@ -332,7 +408,7 @@ class NativeStreamPlayer(
             drm.startsWith("widevine") && licenseUrl.isNotBlank() -> {
                 val callback = HttpMediaDrmCallback(
                     licenseUrl,
-                    StreamHttpClient.dataSourceFactory(headers),
+                    StreamHttpClient.dataSourceFactory(headers, httpClient),
                 )
                 headers.forEach { (name, value) ->
                     if (value.isNotBlank()) callback.setKeyRequestProperty(name, value)
@@ -356,7 +432,10 @@ class NativeStreamPlayer(
             path.endsWith(".mpd") -> Format.DASH
             path.endsWith(".m3u8") || path.endsWith(".m3u") -> Format.HLS
             path.endsWith(".mp4") || path.endsWith(".m4v") || path.endsWith(".webm") ||
-                path.endsWith(".mkv") || path.endsWith(".ts") -> Format.PROGRESSIVE
+                path.endsWith(".mkv") || path.endsWith(".ts") || path.endsWith(".pdf") ||
+                path.endsWith(".js") || path.endsWith(".bin") || path.endsWith(".dat") ||
+                path.endsWith(".mp3") || path.endsWith(".aac") || path.endsWith(".flac") ||
+                path.endsWith(".wav") || path.endsWith(".m4a") || path.endsWith(".ogg") -> Format.PROGRESSIVE
             trimmed.contains(".mpd", ignoreCase = true) &&
                 !trimmed.contains(".m3u8", ignoreCase = true) -> Format.DASH
             trimmed.contains(".m3u8", ignoreCase = true) ||
@@ -378,7 +457,7 @@ class NativeStreamPlayer(
     }
 
     private fun loadSource(player: ExoPlayer, headers: Map<String, String>, format: Format) {
-        val dataSource = StreamHttpClient.dataSourceFactory(headers)
+        val dataSource = StreamHttpClient.cachedDataSourceFactory(context, headers, httpClient)
         val mediaItem = buildMediaItem(
             currentUrl,
             format,
@@ -389,10 +468,10 @@ class NativeStreamPlayer(
         )
         val factory = when (format) {
             Format.DASH -> DashMediaSource.Factory(dataSource)
-                .setFallbackTargetLiveOffsetMs(12_000)
+                .setFallbackTargetLiveOffsetMs(pLong("live", "targetOffsetMs", 4_000))
                 .setLoadErrorHandlingPolicy(retryPolicy())
             Format.HLS -> HlsMediaSource.Factory(dataSource)
-                .setAllowChunklessPreparation(true)
+                .setAllowChunklessPreparation(false)
                 .setLoadErrorHandlingPolicy(hlsRetryPolicy())
             Format.PROGRESSIVE -> ProgressiveMediaSource.Factory(dataSource)
                 .setLoadErrorHandlingPolicy(retryPolicy())
@@ -428,19 +507,33 @@ class NativeStreamPlayer(
                 .setForceHighestSupportedBitrate(false)
         } else {
             val height = quality.filter { it.isDigit() }.toIntOrNull() ?: DEFAULT_MAX_HEIGHT
-            val bitrate = when {
-                height <= 240 -> 400_000
-                height <= 360 -> 900_000
-                height <= 480 -> 1_600_000
-                height <= 720 -> 3_500_000
-                else -> Int.MAX_VALUE
-            }
+            val bitrate = bitrateCapFor(height)
             builder
                 .setMaxVideoSize(Int.MAX_VALUE, height)
                 .setMaxVideoBitrate(bitrate)
                 .setForceHighestSupportedBitrate(false)
         }
         selector.parameters = builder.build()
+    }
+
+    /** Soft bitrate ceiling per quality (backend itrateCaps, with built-in fallbacks). */
+    private fun bitrateCapFor(height: Int): Int {
+        val bucket = when {
+            height <= 240 -> 240
+            height <= 360 -> 360
+            height <= 480 -> 480
+            height <= 720 -> 720
+            else -> 1080
+        }
+        val fallback = when (bucket) {
+            240 -> 600_000
+            360 -> 1_200_000
+            480 -> 2_200_000
+            720 -> 4_000_000
+            else -> 7_000_000
+        }
+        val fromPolicy = policy.optJSONObject("bitrateCaps")?.optInt(bucket.toString(), fallback) ?: fallback
+        return if (fromPolicy > 0) fromPolicy else fallback
     }
 
     private fun applyLanguage(language: String) {
@@ -458,13 +551,15 @@ class NativeStreamPlayer(
         }
     }
 
-    private fun retryPolicy(): LoadErrorHandlingPolicy = DefaultLoadErrorHandlingPolicy(6)
+    private fun retryPolicy(): LoadErrorHandlingPolicy =
+        DefaultLoadErrorHandlingPolicy(pInt("network", "loadRetryCount", 5))
 
     private fun hlsRetryPolicy(): LoadErrorHandlingPolicy {
-        return object : DefaultLoadErrorHandlingPolicy(6) {
+        val maxRetries = pInt("network", "maxSameFormatRetries", 4)
+        return object : DefaultLoadErrorHandlingPolicy(maxRetries) {
             override fun getRetryDelayMsFor(loadErrorInfo: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
                 val code = (loadErrorInfo.exception as? HttpDataSource.InvalidResponseCodeException)?.responseCode
-                if (code == 404 || code == 410) return C.TIME_UNSET
+                if (code == 404 || code == 410 || loadErrorInfo.errorCount >= maxRetries) return C.TIME_UNSET
                 return super.getRetryDelayMsFor(loadErrorInfo)
             }
         }
@@ -520,7 +615,7 @@ class NativeStreamPlayer(
         val recoverable = error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW ||
             generateSequence(error as Throwable) { it.cause }
                 .any { it.javaClass.simpleName == "PlaylistResetException" }
-        if (player != null && recoverable && recoveries < 3) {
+        if (player != null && recoverable && recoveries < pInt("network", "maxPlaylistResetReloads", 4)) {
             recoveries++
             Log.w(TAG, "recover live playback #${recoveries}")
             player.seekToDefaultPosition()
@@ -639,14 +734,10 @@ class NativeStreamPlayer(
         private const val TAG = "JamboPlayer"
         private const val METHOD = "jamboplus/native_player"
         private const val EVENTS = "jamboplus/native_player_events"
-        private const val MIN_BUFFER_MS = 15_000
-        private const val MAX_BUFFER_MS = 50_000
-        private const val BUFFER_FOR_PLAYBACK_MS = 2_500
-        private const val BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS = 5_000
-        private const val BACK_BUFFER_MS = 0
-        private const val DEFAULT_MAX_HEIGHT = 360
-        private const val DEFAULT_MAX_BITRATE = 900_000
+        private const val DEFAULT_QUALITY = "480p"
+        private const val DEFAULT_MAX_HEIGHT = 480
+        private const val DEFAULT_MAX_BITRATE = 2_200_000
         private const val AUTO_MAX_HEIGHT = 720
-        private const val AUTO_MAX_BITRATE = 3_500_000
+        private const val AUTO_MAX_BITRATE = 4_000_000
     }
 }

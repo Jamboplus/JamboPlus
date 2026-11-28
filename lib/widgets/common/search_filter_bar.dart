@@ -28,17 +28,7 @@ class SearchFilterBar extends StatelessWidget {
               height: 50,
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: AppColors.surfaceBorder.withValues(alpha: 0.55),
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primaryCyan.withValues(alpha: 0.08),
-                    blurRadius: 16,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
+                border: Border.all(color: AppColors.surfaceBorder),
               ),
               child: TextField(
                 onChanged: onQueryChanged,
@@ -64,15 +54,7 @@ class SearchFilterBar extends StatelessWidget {
             height: 50,
             padding: const EdgeInsets.symmetric(horizontal: 12),
             decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(16),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.primaryCyan.withValues(alpha: 0.3),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
+              color: AppColors.primaryIndigo,
             ),
             child: DropdownButtonHideUnderline(
               child: DropdownButton<String>(

@@ -297,11 +297,7 @@ class _GuidedChannelRailState extends State<GuidedChannelRail> {
                   alignment: Alignment.centerRight,
                   child: Container(
                     padding: const EdgeInsets.only(left: 28, right: 14),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Colors.transparent, AppColors.background],
-                      ),
-                    ),
+                    decoration: const BoxDecoration(color: AppColors.background),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: const [

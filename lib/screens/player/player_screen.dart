@@ -1,17 +1,21 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jamboplus/core/constants/app_strings.dart';
 import 'package:jamboplus/models/channel_model.dart';
+import 'package:jamboplus/models/player_policy.dart';
 import 'package:jamboplus/models/playback_source.dart';
 import 'package:jamboplus/providers/channel_provider.dart';
 import 'package:jamboplus/providers/now_playing_provider.dart';
 import 'package:jamboplus/providers/user_provider.dart';
+import 'package:jamboplus/player/playback_http_headers.dart';
 import 'package:jamboplus/screens/main_shell.dart';
 import 'package:jamboplus/screens/player/player_theme.dart';
+import 'package:jamboplus/widgets/player/native_stream_player.dart';
 import 'package:jamboplus/widgets/player/player_chrome.dart';
 import 'package:jamboplus/widgets/player/web_stream_player.dart';
 
@@ -22,13 +26,9 @@ class PlayerScreen extends ConsumerStatefulWidget {
   const PlayerScreen({super.key});
 
   static Future<void> open(BuildContext context) {
-    // Start turning before the route is built so the first frame is already
-    // the player, and a zero-length route lets the WebView attach on the tap.
     unawaited(SystemChrome.setPreferredOrientations(const [
-      DeviceOrientation.landscapeLeft,
-      DeviceOrientation.landscapeRight,
+      DeviceOrientation.portraitUp,
     ]));
-    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky));
     return Navigator.of(context).push(PageRouteBuilder<void>(
       opaque: true,
       transitionDuration: Duration.zero,
@@ -48,7 +48,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
   double _position = 0;
   double _duration = 0;
   String _lang = 'sw';
-  String _quality = '360p';
+  String _quality = defaultPlayerQuality;
   List<String> _languages = const ['sw', 'en'];
   List<String> _qualities = const ['360p', '480p', '720p', '1080p', 'Auto'];
   String? _playerError;
@@ -57,11 +57,19 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
   bool _isExiting = false;
   String _fitMode = 'kamili';
   bool _defaultsApplied = false;
+  bool _isLocked = false;
+  bool _isMuted = false;
+  double _playbackSpeed = 1.0;
+  double _zoomLevel = 1.0;
+  bool _isFullscreen = false;
+  bool _isPortrait = true;
   DateTime _lastPosUi = DateTime.fromMillisecondsSinceEpoch(0);
   final _streamController = WebStreamController();
   Timer? _hideTimer;
   Timer? _rebufferTimer;
   Timer? _surfaceTimer;
+  Timer? _bufferSafetyTimer;
+  String? _fallbackUrl;
   Future<void>? _orientationTask;
   bool _landscapeArmed = false;
 
@@ -110,12 +118,32 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     });
   }
 
+  Future<void> _toggleOrientation() async {
+    final nextIsPortrait = !_isPortrait;
+    setState(() => _isPortrait = nextIsPortrait);
+    await _runOrientation(() async {
+      if (nextIsPortrait) {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+        ]);
+      } else {
+        await SystemChrome.setPreferredOrientations(const [
+          DeviceOrientation.landscapeLeft,
+          DeviceOrientation.landscapeRight,
+        ]);
+      }
+    });
+    _scheduleHide();
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    unawaited(_enterLandscapeMode());
+    unawaited(_restorePortraitMode());
     _scheduleHide();
+    _startBuffer();
   }
 
   @override
@@ -137,6 +165,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
 
   void _startBuffer() {
     _rebufferTimer?.cancel();
+    _bufferSafetyTimer?.cancel();
+    _bufferSafetyTimer = Timer(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        setState(() {
+          _buffering = false;
+          _playing = true;
+        });
+      }
+    });
     setState(() {
       _buffering = true;
       _playing = false;
@@ -145,7 +182,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
       _position = 0;
       _duration = 0;
       _lang = 'sw';
-      _quality = '360p';
+      _quality = _startQuality();
       _qualities = _defaultQualities;
       _languages = _defaultLanguages;
       _playerError = null;
@@ -165,11 +202,15 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     return [...sorted.map((h) => '${h}p'), 'Auto'];
   }
 
+  /// Quality the backend player policy starts this channel at (480p by default).
+  String _startQuality() => ref.read(nowPlayingProvider)?.quality ?? defaultPlayerQuality;
+
   Future<void> _applySmartDefaults() async {
     if (_defaultsApplied) return;
     _defaultsApplied = true;
-    _quality = '360p';
-    await _streamController.setQuality('360p');
+    final start = _startQuality();
+    _quality = start;
+    await _streamController.setQuality(start);
     await _streamController.setLanguage('sw');
   }
 
@@ -191,6 +232,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     _hideTimer?.cancel();
     _rebufferTimer?.cancel();
     _surfaceTimer?.cancel();
+    _bufferSafetyTimer?.cancel();
     unawaited(_restorePortraitMode());
     super.dispose();
   }
@@ -202,29 +244,36 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     double? duration,
   }) {
     if (!mounted) return;
-    var nextBuffering = buffering;
-    if (buffering == false) {
+    final isNowPlaying = playing == true || (position != null && position > 0);
+    bool? nextBuffering = buffering;
+    if (isNowPlaying || buffering == false) {
       _rebufferTimer?.cancel();
       _rebufferTimer = null;
+      _bufferSafetyTimer?.cancel();
+      nextBuffering = false;
     } else if (buffering == true && _playing && !_buffering) {
-      // Ignore blips shorter than a moment so the spinner does not flash.
-      _rebufferTimer ??= Timer(const Duration(milliseconds: 600), () {
+      _rebufferTimer ??= Timer(const Duration(milliseconds: 1500), () {
         if (!mounted) return;
         setState(() => _buffering = true);
       });
       nextBuffering = null;
     }
-    final playChanged = playing != null && playing != _playing;
+
+    final playChanged = (playing != null && playing != _playing) || (isNowPlaying && !_playing);
     final bufChanged = nextBuffering != null && nextBuffering != _buffering;
     final durChanged = duration != null && duration != _duration;
-    if (!_controls && !playChanged && !bufChanged) return;
     final now = DateTime.now();
     final posDue = now.difference(_lastPosUi).inMilliseconds >= 800;
     final posChanged = position != null && posDue && (position - _position).abs() >= 0.5;
-    if (!playChanged && !bufChanged && !durChanged && !posChanged) return;
+
+    if (!playChanged && !bufChanged && !durChanged && !posChanged && !_controls) {
+      return;
+    }
     if (posChanged) _lastPosUi = now;
+
     setState(() {
       if (playing != null) _playing = playing;
+      if (isNowPlaying) _playing = true;
       if (nextBuffering != null) _buffering = nextBuffering;
       if (position != null && (posChanged || playChanged)) _position = position;
       if (duration != null) _duration = duration;
@@ -263,8 +312,41 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     }
   }
 
+  /// Engine for [s]: the backend/channel choice, unless native playback already failed once.
+  String _engineFor(PlaybackSource s) => _fallbackUrl == s.url ? 'webview' : s.playerEngine;
+
+  bool _isWebEmbedFor(PlaybackSource s) =>
+      _engineFor(s) == 'webview' || isGatewayPlaybackUrl(s.url);
+
+  bool _isNativeFor(PlaybackSource s) {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+    final engine = _engineFor(s);
+    return engine == 'exoplayer' ||
+        (!_isWebEmbedFor(s) &&
+            (s.url.contains('.m3u8') ||
+                s.url.contains('.mpd') ||
+                s.url.contains('.mp4') ||
+                s.url.contains('.ts')));
+  }
+
   void _onPlayerError(String message) {
     if (!mounted) return;
+    // Self-heal: if the native player cannot play it, try the WebView player
+    // once before showing an error (backend can switch this off with
+    // playerPolicy.autoFallback = false).
+    final current = ref.read(nowPlayingProvider);
+    if (current != null &&
+        _fallbackUrl != current.url &&
+        _isNativeFor(current) &&
+        current.policy.raw['autoFallback'] != false) {
+      setState(() {
+        _fallbackUrl = current.url;
+        _playerError = null;
+        _buffering = true;
+        _reloadToken++;
+      });
+      return;
+    }
     _rebufferTimer?.cancel();
     setState(() {
       _humanCheck = false;
@@ -325,6 +407,7 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
       context,
       qualities: _qualities.isEmpty ? _defaultQualities : _qualities,
       selected: _quality,
+      defaultQuality: _startQuality(),
     );
     if (!mounted) return;
     if (picked != null && picked != _quality) {
@@ -351,6 +434,10 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
       return const Scaffold(backgroundColor: PlayerColors.navyDeep);
     }
 
+    final isWebEmbed = _isWebEmbedFor(src);
+    final isNative = _isNativeFor(src);
+
+
     return PopScope<void>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -362,98 +449,277 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
         Stack(
           fit: StackFit.expand,
           children: [
-            WebStreamPlayer(
-              key: ValueKey('${src.channelId ?? src.title}|${src.url}|$_reloadToken'),
-              source: src,
-              controller: _streamController,
-              onState: _onPlaybackState,
-              onQualities: _onQualities,
-              onLanguages: _onLanguages,
-              onQualityChanged: _onQualityChanged,
-              onLanguageChanged: _onLanguageChanged,
-              onHumanCheck: (needed) {
-                if (!mounted) return;
-                setState(() {
-                  _humanCheck = needed;
-                  if (needed) {
-                    _controls = false;
-                    _buffering = false;
-                    _playerError = null;
-                    _hideTimer?.cancel();
-                  }
-                });
-              },
-              onError: _onPlayerError,
+            Transform.scale(
+              scale: _zoomLevel,
+              alignment: Alignment.center,
+              child: isNative
+                  ? NativeStreamPlayer(
+                      key: ValueKey('native|${src.channelId ?? src.title}|${src.url}|$_reloadToken'),
+                      source: src,
+                      controller: _streamController,
+                      onState: _onPlaybackState,
+                      onQualities: _onQualities,
+                      onLanguages: _onLanguages,
+                      onQualityChanged: _onQualityChanged,
+                      onLanguageChanged: _onLanguageChanged,
+                      onError: _onPlayerError,
+                    )
+                  : WebStreamPlayer(
+                      key: ValueKey('web|${src.channelId ?? src.title}|${src.url}|$_reloadToken'),
+                      source: src,
+                      controller: _streamController,
+                      onState: _onPlaybackState,
+                      onQualities: _onQualities,
+                      onLanguages: _onLanguages,
+                      onQualityChanged: _onQualityChanged,
+                      onLanguageChanged: _onLanguageChanged,
+                      onHumanCheck: (needed) {
+                        if (!mounted) return;
+                        setState(() {
+                          _humanCheck = needed;
+                          if (needed) {
+                            _controls = false;
+                            _buffering = false;
+                            _playerError = null;
+                            _hideTimer?.cancel();
+                          }
+                        });
+                      },
+                      onError: _onPlayerError,
+                      controlsVisible: _controls,
+                      onToggleControls: _toggleControls,
+                    ),
             ),
 
-            // Hybrid WebViews eat Flutter parent GestureDetectors. When
-            // controls are hidden, this opaque layer catches taps so we can
-            // show the UI instead of pausing/playing the HTML video.
-            if (!_humanCheck && !_controls && _playerError == null)
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    setState(() => _controls = true);
-                    _scheduleHide();
-                  },
-                ),
-              ),
-
-            if (_buffering && _playerError == null && !_humanCheck)
-              const IgnorePointer(
-                child: Center(
-                  child: SizedBox(
-                    width: 54,
-                    height: 54,
-                    child: CircularProgressIndicator(strokeWidth: 4, color: PlayerColors.green),
+            if (isWebEmbed) ...[
+              if (!_humanCheck && !_controls && _playerError == null)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: () {
+                      setState(() => _controls = true);
+                      _scheduleHide();
+                    },
                   ),
                 ),
-              ),
-
-            if (_playerError != null && !_humanCheck) _errorOverlay(),
-
-            // Minimal exit only — leave the full WebView free for the checkbox.
-            if (_humanCheck)
-              Align(
-                alignment: Alignment.topLeft,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 0),
-                  child: _circleBtn(Icons.chevron_left_rounded, _exit),
-                ),
-              )
-            else if (_controls)
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggleControls,
-                child: Container(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        const Color(0xFF06122A).withValues(alpha: 0.6),
-                        Colors.transparent,
-                        Colors.transparent,
-                        const Color(0xFF06122A).withValues(alpha: 0.78),
-                      ],
-                      stops: const [0, 0.28, 0.62, 1],
+              if (_controls)
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topLeft,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      child: Row(
+                        children: [
+                          _circleBtn(Icons.chevron_left_rounded, _exit),
+                          const Spacer(),
+                          _circleBtn(
+                            _isPortrait
+                                ? Icons.screen_lock_landscape_rounded
+                                : Icons.screen_lock_portrait_rounded,
+                            _toggleOrientation,
+                          ),
+                          const SizedBox(width: 8),
+                          _circleBtn(Icons.refresh_rounded, () {
+                            setState(() => _reloadToken++);
+                            _startBuffer();
+                          }),
+                        ],
+                      ),
                     ),
                   ),
-                  child: Stack(
-                    children: [
-                      _topBar(src),
-                      _centerTransport(),
-                      _bottomBar(src),
-                    ],
+                ),
+              if (_playerError != null && !_humanCheck) _errorOverlay(),
+            ] else ...[
+              if (!_humanCheck && !_controls && _playerError == null && !_isLocked)
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      setState(() => _controls = true);
+                      _scheduleHide();
+                    },
                   ),
                 ),
-              ),
 
-            if (!_humanCheck && _playerError == null) _fitButton(),
+              if (_isLocked && !_humanCheck && _playerError == null)
+                Positioned(
+                  top: MediaQuery.of(context).padding.top + 16,
+                  left: 20,
+                  child: GestureDetector(
+                    onTap: _toggleLock,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC06122A),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: PlayerColors.green, width: 1.5),
+                        boxShadow: [
+                          BoxShadow(color: PlayerColors.green.withValues(alpha: 0.3), blurRadius: 10),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_rounded, color: PlayerColors.green, size: 18),
+                          const SizedBox(width: 8),
+                          Text('Imefungwa · Gusa Kufungua', style: PlayerTheme.body(12, color: Colors.white, weight: FontWeight.w700)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+
+              if (_buffering && !_playing && _playerError == null && !_humanCheck)
+                const IgnorePointer(
+                  child: Center(
+                    child: SizedBox(
+                      width: 54,
+                      height: 54,
+                      child: CircularProgressIndicator(strokeWidth: 4, color: PlayerColors.green),
+                    ),
+                  ),
+                ),
+
+              if (_playerError != null && !_humanCheck) _errorOverlay(),
+
+              if (_humanCheck)
+                Align(
+                  alignment: Alignment.topLeft,
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16, MediaQuery.of(context).padding.top + 8, 16, 0),
+                    child: _circleBtn(Icons.chevron_left_rounded, _exit),
+                  ),
+                )
+              else if (_controls && !_isLocked)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _toggleControls,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF06122A).withValues(alpha: 0.55),
+                    ),
+                    child: Stack(
+                      children: [
+                        _topBar(src),
+                        _centerTransport(),
+                        _bottomBar(src),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
           ],
         ),
         ),
+      ),
+    );
+  }
+
+  void _seekRelative(double delta) {
+    final next = (_position + delta).clamp(0.0, _duration > 0 ? _duration : 86400.0);
+    setState(() => _position = next);
+    _streamController.seek(next);
+    _scheduleHide();
+  }
+
+  void _toggleMute() {
+    setState(() => _isMuted = !_isMuted);
+    _streamController.setMuted(_isMuted);
+    _scheduleHide();
+  }
+
+  void _toggleSpeed() {
+    final speeds = [0.75, 1.0, 1.25, 1.5, 2.0];
+    final idx = speeds.indexOf(_playbackSpeed);
+    final next = speeds[(idx + 1) % speeds.length];
+    setState(() => _playbackSpeed = next);
+    _streamController.setPlaybackRate(next);
+    _scheduleHide();
+  }
+
+  void _toggleLock() {
+    setState(() {
+      _isLocked = !_isLocked;
+      if (_isLocked) _controls = false;
+    });
+  }
+
+  void _cycleZoom() {
+    final levels = [1.0, 1.25, 1.5, 2.0];
+    final idx = levels.indexOf(_zoomLevel);
+    final next = levels[(idx + 1) % levels.length];
+    setState(() => _zoomLevel = next);
+    final fit = next > 1.0 ? 'cover' : (_fitMode == 'tanua' ? 'fill' : 'contain');
+    _streamController.setZoom(next, fit);
+    _scheduleHide();
+  }
+
+  Future<void> _toggleFullscreen() async {
+    setState(() => _isFullscreen = !_isFullscreen);
+    await _streamController.toggleFullscreen(_isFullscreen);
+    _scheduleHide();
+  }
+
+  void _switchChannelDelta(int delta) {
+    final all = ref.read(channelsProvider).valueOrNull ?? const <ChannelModel>[];
+    if (all.isEmpty) return;
+    final currentId = ref.read(nowPlayingProvider)?.channelId;
+    var idx = all.indexWhere((c) => c.id == currentId);
+    if (idx == -1) idx = 0;
+    final nextIdx = (idx + delta + all.length) % all.length;
+    final nextChannel = all[nextIdx];
+    if (ref.read(nowPlayingProvider.notifier).playChannel(nextChannel)) {
+      _startBuffer();
+    }
+  }
+
+  void _showStreamInfo(PlaybackSource src) {
+    _hideTimer?.cancel();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: PlayerColors.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(Icons.info_outline_rounded, color: PlayerColors.green, size: 24),
+              const SizedBox(width: 10),
+              Text('Taarifa ya Kituo & Player', style: PlayerTheme.heading(18)),
+            ]),
+            const SizedBox(height: 16),
+            _infoRow('Jina la Kituo', src.title),
+            _infoRow('Aina ya Player', 'ExoPlayer (Full Controls)'),
+            _infoRow('Mfumo wa Mtiririko', src.url.startsWith('https') ? 'HTTPS (Salama)' : 'HTTP'),
+            _infoRow('Cache ya Vipande', 'Vipande 15+ (Buffered & Cached)'),
+            _infoRow('Hali ya Video', _playing ? 'Inacheza (Live)' : (_buffering ? 'Inapakia...' : 'Imesimama')),
+            const SizedBox(height: 16),
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: () => Navigator.pop(ctx),
+                icon: const Icon(Icons.check_rounded, color: Colors.white),
+                label: const Text('Funga', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                style: ElevatedButton.styleFrom(backgroundColor: PlayerColors.green),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: PlayerTheme.body(12, color: PlayerColors.textHint, weight: FontWeight.w600)),
+          Text(value, style: PlayerTheme.body(12.5, color: Colors.white, weight: FontWeight.w700)),
+        ],
       ),
     );
   }
@@ -464,75 +730,78 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     unawaited(_streamController.setFit(mode));
   }
 
-  Widget _fitButton() {
-    return Positioned(
-      right: 14,
-      bottom: MediaQuery.paddingOf(context).bottom + 22,
-      child: Material(
-        color: Colors.transparent,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: const Color(0xCC06122A),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white24),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _fitChip('Kamili', 'kamili'),
-              _fitChip('Tanua', 'tanua'),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _fitChip(String label, String mode) {
-    final selected = _fitMode == mode;
-    return GestureDetector(
-      onTap: () => _setFit(mode),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? PlayerColors.green : Colors.transparent,
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: selected ? Colors.white : Colors.white70,
-            fontSize: 13,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _topBar(PlaybackSource src) {
     return Align(
       alignment: Alignment.topCenter,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, MediaQuery.of(context).padding.top + 8, 20, 0),
+        padding: EdgeInsets.fromLTRB(10, MediaQuery.of(context).padding.top + 6, 10, 0),
         child: Row(
           children: [
             _circleBtn(Icons.chevron_left_rounded, _exit),
-            const SizedBox(width: 14),
+            const SizedBox(width: 8),
+            // Channel Logo / Link Icon inside player
+            GestureDetector(
+              onTap: () => _showStreamInfo(src),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: PlayerColors.section,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: PlayerColors.green.withValues(alpha: 0.4), width: 1.2),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: src.imageUrl != null && src.imageUrl!.isNotEmpty
+                      ? CachedNetworkImage(
+                          imageUrl: src.imageUrl!,
+                          fit: BoxFit.cover,
+                          errorWidget: (_, _, _) => const Icon(Icons.link_rounded, color: PlayerColors.green, size: 20),
+                        )
+                      : const Icon(Icons.link_rounded, color: PlayerColors.green, size: 20),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(src.title,
-                      maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: PlayerTheme.body(15, color: Colors.white, weight: FontWeight.w700)),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(src.title,
+                            maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: PlayerTheme.body(14, color: Colors.white, weight: FontWeight.w700)),
+                      ),
+                      const SizedBox(width: 4),
+                      const GreenBadge('● LIVE'),
+                    ],
+                  ),
                   Text(src.subtitle,
                       maxLines: 1, overflow: TextOverflow.ellipsis,
-                      style: PlayerTheme.body(11.5, color: Colors.white.withValues(alpha: 0.6))),
+                      style: PlayerTheme.body(10.5, color: Colors.white.withValues(alpha: 0.6))),
                 ],
               ),
+            ),
+            const SizedBox(width: 6),
+            // Top ExoPlayer chrome action icons
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _circleBtn(Icons.info_outline_rounded, () => _showStreamInfo(src)),
+                const SizedBox(width: 4),
+                _circleBtn(_isPortrait ? Icons.screen_lock_landscape_rounded : Icons.screen_lock_portrait_rounded, _toggleOrientation),
+                const SizedBox(width: 4),
+                _circleBtn(Icons.zoom_in_rounded, _cycleZoom),
+                const SizedBox(width: 4),
+                _circleBtn(_isFullscreen ? Icons.fullscreen_exit_rounded : Icons.fullscreen_rounded, _toggleFullscreen),
+                const SizedBox(width: 4),
+                _circleBtn(Icons.refresh_rounded, _startBuffer),
+                const SizedBox(width: 4),
+                _circleBtn(_isLocked ? Icons.lock_rounded : Icons.lock_open_rounded, _toggleLock),
+              ],
             ),
           ],
         ),
@@ -545,6 +814,27 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Previous Channel
+          GestureDetector(
+            onTap: () => _switchChannelDelta(-1),
+            child: Container(
+              width: 48, height: 48,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 28),
+            ),
+          ),
+          const SizedBox(width: 18),
+          // Rewind 10s
+          GestureDetector(
+            onTap: () => _seekRelative(-10),
+            child: Container(
+              width: 52, height: 52,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.replay_10_rounded, color: Colors.white, size: 30),
+            ),
+          ),
+          const SizedBox(width: 18),
+          // Play / Pause
           GestureDetector(
             onTap: () async {
               if (_playing) {
@@ -555,9 +845,35 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
               _scheduleHide();
             },
             child: Container(
-              width: 74, height: 74,
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), shape: BoxShape.circle),
-              child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 40),
+              width: 76, height: 76,
+              decoration: BoxDecoration(
+                color: PlayerColors.green,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(color: PlayerColors.green.withValues(alpha: 0.4), blurRadius: 16, spreadRadius: 2),
+                ],
+              ),
+              child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 44),
+            ),
+          ),
+          const SizedBox(width: 18),
+          // Forward 10s
+          GestureDetector(
+            onTap: () => _seekRelative(10),
+            child: Container(
+              width: 52, height: 52,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.forward_10_rounded, color: Colors.white, size: 30),
+            ),
+          ),
+          const SizedBox(width: 18),
+          // Next Channel
+          GestureDetector(
+            onTap: () => _switchChannelDelta(1),
+            child: Container(
+              width: 48, height: 48,
+              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), shape: BoxShape.circle),
+              child: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 28),
             ),
           ),
         ],
@@ -569,41 +885,49 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
     return Align(
       alignment: Alignment.bottomCenter,
       child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).padding.bottom + 16),
+        padding: EdgeInsets.fromLTRB(20, 0, 20, MediaQuery.of(context).padding.bottom + 14),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            if (src.isChannel)
-              Row(children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
-                  decoration: BoxDecoration(color: PlayerColors.green, borderRadius: BorderRadius.circular(12)),
-                  child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    const PulseDot(color: Colors.white, size: 7),
-                    const SizedBox(width: 6),
-                    Text('MOJA KWA MOJA', style: PlayerTheme.body(11, color: Colors.white, weight: FontWeight.w800)),
-                  ]),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Container(height: 6,
-                      decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(3))),
-                ),
-              ])
-            else
-              Row(children: [
-                Text(_fmt(_position),
-                    style: PlayerTheme.body(11.5, color: Colors.white, weight: FontWeight.w700)),
-                const SizedBox(width: 11),
+            Row(children: [
+              // Bottom mini play/pause
+              GestureDetector(
+                onTap: () async {
+                  if (_playing) {
+                    await _streamController.pause();
+                  } else {
+                    await _streamController.play();
+                  }
+                  _scheduleHide();
+                },
+                child: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, color: Colors.white, size: 26),
+              ),
+              const SizedBox(width: 14),
+              // Next button
+              GestureDetector(
+                onTap: () => _switchChannelDelta(1),
+                child: const Icon(Icons.skip_next_rounded, color: Colors.white70, size: 24),
+              ),
+              const SizedBox(width: 14),
+              // Volume / Mute
+              GestureDetector(
+                onTap: _toggleMute,
+                child: Icon(_isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                    color: _isMuted ? Colors.redAccent : Colors.white70, size: 22),
+              ),
+              if (!src.isChannel && _duration > 0 && !src.url.toLowerCase().contains('.m3u8')) ...[
+                const SizedBox(width: 14),
+                Text(_fmt(_position), style: PlayerTheme.body(11.5, color: Colors.white, weight: FontWeight.w700)),
+                const SizedBox(width: 10),
                 Expanded(
                   child: SliderTheme(
                     data: SliderThemeData(
-                      trackHeight: 6,
+                      trackHeight: 5,
                       activeTrackColor: PlayerColors.green,
                       inactiveTrackColor: Colors.white.withValues(alpha: 0.22),
                       thumbColor: Colors.white,
                       overlayShape: SliderComponentShape.noOverlay,
-                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+                      thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
                     ),
                     child: Slider(
                       value: _duration > 0 ? _position.clamp(0, _duration) : 0,
@@ -617,13 +941,45 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                     ),
                   ),
                 ),
-                const SizedBox(width: 11),
+                const SizedBox(width: 10),
                 Text(_fmt(_duration), style: PlayerTheme.body(11.5, color: Colors.white.withValues(alpha: 0.6), weight: FontWeight.w700)),
-              ]),
-            const SizedBox(height: 12),
+              ],
+            ]),
+            const SizedBox(height: 10),
+            // Tools row with all ExoPlayer icons
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(children: [
+                _tool(
+                  _isPortrait ? Icons.screen_lock_landscape_rounded : Icons.screen_lock_portrait_rounded,
+                  _isPortrait ? 'Mlalo' : 'Wima',
+                  _toggleOrientation,
+                ),
+                _tool(
+                  Icons.zoom_in_rounded,
+                  'Zoom · ${_zoomLevel}x',
+                  _cycleZoom,
+                ),
+                _tool(
+                  Icons.fullscreen_rounded,
+                  _isFullscreen ? 'Toka Kamili' : 'Full Screen',
+                  _toggleFullscreen,
+                ),
+                _tool(
+                  Icons.replay_10_rounded,
+                  '-10s',
+                  () => _seekRelative(-10),
+                ),
+                _tool(
+                  Icons.forward_10_rounded,
+                  '+10s',
+                  () => _seekRelative(10),
+                ),
+                _tool(
+                  Icons.speed_rounded,
+                  '${_playbackSpeed}x',
+                  _toggleSpeed,
+                ),
                 _tool(
                   Icons.translate_rounded,
                   'Lugha · ${_langLabels[_lang] ?? 'Kiswahili'}',
@@ -633,6 +989,11 @@ class _PlayerScreenState extends ConsumerState<PlayerScreen> with WidgetsBinding
                   Icons.high_quality_rounded,
                   'Ubora · $_quality',
                   _openQualityPicker,
+                ),
+                _tool(
+                  Icons.fit_screen_rounded,
+                  _fitMode == 'tanua' ? 'Tanua' : 'Kamili',
+                  () => _setFit(_fitMode == 'tanua' ? 'kamili' : 'tanua'),
                 ),
                 _tool(
                   Icons.live_tv_rounded,
@@ -859,8 +1220,7 @@ class _ChannelSwitcherSheetState extends ConsumerState<ChannelSwitcherSheet> {
                     padding: const EdgeInsets.symmetric(horizontal: 13),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      gradient: active ? const LinearGradient(colors: [PlayerColors.navy, PlayerColors.navyMid]) : null,
-                      color: active ? null : PlayerColors.section,
+                      color: active ? PlayerColors.navy : PlayerColors.section,
                       borderRadius: BorderRadius.circular(13),
                     ),
                     child: Row(
@@ -998,6 +1358,7 @@ class LanguagePickerSheet extends StatelessWidget {
     BuildContext context, {
     required List<String> languages,
     required String selected,
+    String defaultQuality = defaultPlayerQuality,
   }) {
     return showModalBottomSheet<String>(
       context: context,
@@ -1100,19 +1461,30 @@ class LanguagePickerSheet extends StatelessWidget {
 class QualityPickerSheet extends StatelessWidget {
   final List<String> qualities;
   final String selected;
-  const QualityPickerSheet({super.key, required this.qualities, required this.selected});
+  final String defaultQuality;
+  const QualityPickerSheet({
+    super.key,
+    required this.qualities,
+    required this.selected,
+    this.defaultQuality = defaultPlayerQuality,
+  });
 
   static Future<String?> show(
     BuildContext context, {
     required List<String> qualities,
     required String selected,
+    String defaultQuality = defaultPlayerQuality,
   }) {
     return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       barrierColor: const Color(0xFF06122A).withValues(alpha: 0.55),
-      builder: (_) => QualityPickerSheet(qualities: qualities, selected: selected),
+      builder: (_) => QualityPickerSheet(
+        qualities: qualities,
+        selected: selected,
+        defaultQuality: defaultQuality,
+      ),
     );
   }
 
@@ -1147,13 +1519,13 @@ class QualityPickerSheet extends StatelessWidget {
                   Text('Badili Ubora', style: PlayerTheme.heading(19)),
                   const SizedBox(height: 4),
                   Text(
-                    '360p ndiyo chaguo-msingi. Inacheza bila kuruka ubora. Badilisha tu ukitaka.',
+                    '${defaultQuality == 'Auto' ? 'Auto' : defaultQuality} ndiyo chaguo-msingi. Inacheza bila kuruka ubora. Badilisha tu ukitaka.',
                     style: PlayerTheme.body(12, color: PlayerColors.textHint, weight: FontWeight.w600),
                   ),
                   const SizedBox(height: 16),
                   ...qualities.map((q) {
                     final active = q == selected;
-                    final isDefault = q == '360p';
+                    final isDefault = q == defaultQuality;
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: Material(

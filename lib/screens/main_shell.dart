@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:jamboplus/models/playback_source.dart';
-import 'package:jamboplus/player/native_washa_player.dart';
 import 'package:jamboplus/models/channel_model.dart';
 import 'package:jamboplus/providers/app_config_provider.dart';
 import 'package:jamboplus/providers/now_playing_provider.dart';
@@ -13,6 +12,7 @@ import 'package:jamboplus/screens/home/home_screen.dart';
 import 'package:jamboplus/screens/payment/payment_screen.dart';
 import 'package:jamboplus/screens/player/player_screen.dart';
 import 'package:jamboplus/screens/user/user_screen.dart';
+import 'package:jamboplus/core/theme/app_colors.dart';
 import 'package:jamboplus/core/theme/app_theme.dart';
 import 'package:jamboplus/widgets/navigation/animated_bottom_nav.dart';
 
@@ -77,29 +77,31 @@ class _MainShellState extends ConsumerState<MainShell>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.background,
       body: AppBackground(
-        child: Stack(
+        child: Column(
           children: [
-            IndexedStack(
-              index: _currentIndex,
-              children: _screens,
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: AnimatedBottomNav(
-                currentIndex: _currentIndex,
-                onTap: (index) {
-                  setState(() => _currentIndex = index);
-                  // Opening Mtumiaji always pulls latest subscription.
-                  if (index == 2) {
-                    // ignore: unawaited_futures
-                    ref.read(userProvider.notifier).refresh(heartbeat: true);
-                  }
-                },
+            Expanded(
+              // The tab bar below already handles the bottom system inset.
+              child: MediaQuery.removePadding(
+                context: context,
+                removeBottom: true,
+                child: IndexedStack(
+                  index: _currentIndex,
+                  children: _screens,
+                ),
               ),
+            ),
+            AnimatedBottomNav(
+              currentIndex: _currentIndex,
+              onTap: (index) {
+                setState(() => _currentIndex = index);
+                // Opening Mtumiaji always pulls latest subscription.
+                if (index == 2) {
+                  // ignore: unawaited_futures
+                  ref.read(userProvider.notifier).refresh(heartbeat: true);
+                }
+              },
             ),
           ],
         ),
@@ -134,10 +136,6 @@ void openChannel(BuildContext context, WidgetRef ref, ChannelModel channel) {
   ref.read(nowPlayingProvider.notifier).playChannel(channel);
   final source = ref.read(nowPlayingProvider);
   if (source == null) return;
-  if (NativeWashaPlayer.supported) {
-    unawaited(NativeWashaPlayer.open(source));
-    return;
-  }
   unawaited(() async {
     final prepared = await preparePlaybackSource(source);
     ref.read(nowPlayingProvider.notifier).play(prepared);

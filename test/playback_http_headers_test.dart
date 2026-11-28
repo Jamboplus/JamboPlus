@@ -36,13 +36,29 @@ void main() {
     expect(headers['Accept'], '*/*');
   });
 
-  test('admin Origin of the stream host is dropped for direct media', () {
+  test('explicit Origin/Referer of the stream host is kept for direct media', () {
     final headers = mergePlaybackHeaders(
       'https://cdn.example/live/index.m3u8',
       {'Origin': 'https://cdn.example', 'Referer': 'https://cdn.example/watch'},
     );
+    expect(headers['Origin'], 'https://cdn.example');
+    expect(headers['Referer'], 'https://cdn.example/watch');
+  });
+
+  test('automatic page headers are still not sent to direct media', () {
+    final headers = mergePlaybackHeaders('https://cdn.example/live/index.m3u8');
     expect(headers.containsKey('Origin'), isFalse);
     expect(headers.containsKey('Referer'), isFalse);
+  });
+
+  test('inline |Header=value pairs are split off the stream url', () {
+    final parsed = parseInlineHeaders(
+      'https://cdn.example/a.m3u8|Referer=https://tv.example/&User-Agent=UA/1',
+    );
+    expect(parsed.url, 'https://cdn.example/a.m3u8');
+    expect(parsed.inlineHeaders['Referer'], 'https://tv.example/');
+    expect(parsed.inlineHeaders['User-Agent'], 'UA/1');
+    expect(parseInlineHeaders('https://cdn.example/a.m3u8').inlineHeaders, isEmpty);
   });
 
   test('tokenized CDN uses the JWT url as Referer and Origin', () {

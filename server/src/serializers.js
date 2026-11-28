@@ -1,3 +1,5 @@
+const { DEFAULT_PLAYER_POLICY, effectivePolicy } = require('./player-policy');
+
 function parseBool(value, defaultValue = false) {
   if (value == null) return defaultValue;
   if (typeof value === 'boolean') return value;
@@ -40,6 +42,10 @@ function channelToJson(row) {
   if (row.drm_type != null) json.drmType = row.drm_type;
   if (row.drm_license_url != null) json.drmLicenseUrl = row.drm_license_url;
   if (row.drm_clear_key != null) json.drmClearKey = row.drm_clear_key;
+  // Sent with every request for this channel's stream (empty = automatic).
+  json.streamReferer = row.stream_referer || '';
+  json.streamOrigin = row.stream_origin || '';
+  json.streamUserAgent = row.stream_user_agent || '';
   return json;
 }
 
@@ -112,12 +118,15 @@ function userToJson(row) {
 }
 
 function appConfigForBootstrap(row) {
+  const playerPolicy = effectivePolicy(row);
   return {
     playerEngine: row.player_engine,
     drmType: row.drm_type,
     streamOrigin: row.stream_origin,
     streamReferer: row.stream_referer,
-    userAgent: row.user_agent,
+    // Always a real browser UA unless the admin chose another one.
+    userAgent: playerPolicy.userAgent,
+    playerPolicy,
     tokenRefreshUrl: row.token_refresh_url,
     streamUserId: row.stream_user_id,
     appApiKey: row.app_api_key,
@@ -133,7 +142,20 @@ function appConfigForAdmin(row) {
   return {
     ...appConfigForBootstrap(row),
     appApiSecret: row.app_api_secret,
+    // Raw admin overrides (what is stored); `playerPolicy` above is the effective result.
+    playerPolicyOverrides: parseOverrides(row.player_policy_json),
+    // Defaults shipped by this server version, shown in the admin editor.
+    playerPolicyDefaults: DEFAULT_PLAYER_POLICY,
   };
+}
+
+function parseOverrides(raw) {
+  try {
+    const parsed = JSON.parse(raw || '{}');
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch (_) {
+    return {};
+  }
 }
 
 module.exports = {

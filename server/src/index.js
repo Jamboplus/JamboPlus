@@ -11,6 +11,8 @@ const { createStoreRoutes } = require('./store/routes');
 
 const db = openDatabase();
 const app = express();
+// Railway sits behind one proxy; trust it so req.ip is the real client (login rate limit).
+app.set('trust proxy', 1);
 
 app.use(cors({
   origin: '*',

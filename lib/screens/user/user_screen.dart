@@ -162,7 +162,7 @@ class _ProfileHeader extends StatelessWidget {
           height: 100,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            gradient: AppColors.primaryGradient,
+            color: AppColors.primaryIndigo,
             boxShadow: [
               BoxShadow(
                 color: AppColors.primaryCyan.withValues(alpha: 0.4),
@@ -214,15 +214,7 @@ class _ProfileHeader extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           decoration: BoxDecoration(
-            gradient: active
-                ? LinearGradient(
-                    colors: [
-                      AppColors.primaryGreen,
-                      AppColors.primaryGreen.withValues(alpha: 0.8),
-                    ],
-                  )
-                : null,
-            color: active ? null : AppColors.textMuted.withValues(alpha: 0.15),
+            color: active ? AppColors.primaryGreen : AppColors.textMuted.withValues(alpha: 0.15),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -397,12 +389,7 @@ class _PremiumMemberCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primaryGreen,
-            AppColors.primaryGreen.withValues(alpha: 0.8),
-          ],
-        ),
+        color: AppColors.primaryGreen,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -466,9 +453,7 @@ class _WhatsAppHelpCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF25D366), Color(0xFF128C7E)],
-            ),
+            color: const Color(0xFF25D366),
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(

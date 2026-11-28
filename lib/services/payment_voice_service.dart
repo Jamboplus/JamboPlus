@@ -13,13 +13,13 @@ class PaymentVoiceService {
   int _playGeneration = 0;
 
   static const stepAssets = <Object, String>{
-    0: 'assets/Voices/1.wav',
-    1: 'assets/Voices/2.wav',
-    2: 'assets/Voices/3.wav',
-    3: 'assets/Voices/4.wav',
-    'wait': 'assets/Voices/waits confirmation.wav',
-    'success': 'assets/Voices/success.wav',
-    'fail': 'assets/Voices/Fails.wav',
+    0: 'assets/Voices/1.mp3',
+    1: 'assets/Voices/2.mp3',
+    2: 'assets/Voices/3.mp3',
+    3: 'assets/Voices/4.mp3',
+    'wait': 'assets/Voices/waits confirmation.mp3',
+    'success': 'assets/Voices/success.mp3',
+    'fail': 'assets/Voices/Fails.mp3',
   };
 
   Future<void> play(Object key) async {
@@ -55,7 +55,7 @@ class PaymentVoiceService {
       if (isStale()) return;
 
       await _player.play(
-        BytesSource(bytes, mimeType: 'audio/wav'),
+        BytesSource(bytes, mimeType: 'audio/mpeg'),
       );
     } catch (e, st) {
       if (kDebugMode) {

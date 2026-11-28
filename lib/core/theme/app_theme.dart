@@ -120,7 +120,6 @@ class AppBackground extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: AppColors.background,
-        gradient: AppColors.backgroundGradient,
       ),
       child: child,
     );

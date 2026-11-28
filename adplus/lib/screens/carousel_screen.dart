@@ -158,7 +158,7 @@ class _SlideThumb extends StatelessWidget {
       height: 56,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [AdminColors.navyMid, Color(0xFF2C6DB5)]),
+        color: AdminColors.navyMid,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(

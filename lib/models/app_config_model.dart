@@ -1,3 +1,5 @@
+import 'package:jamboplus/models/player_policy.dart';
+
 class AppConfigModel {
   const AppConfigModel({
     required this.playerEngine,
@@ -12,6 +14,7 @@ class AppConfigModel {
     this.whatsappNumber = '',
     this.whatsappMessage = '',
     this.supportHours = '',
+    this.playerPolicy = PlayerPolicy.fallback,
   });
 
   final String playerEngine;
@@ -27,6 +30,9 @@ class AppConfigModel {
   final String whatsappMessage;
   final String supportHours;
 
+  /// Remote player tuning — lets playback fixes ship from the backend.
+  final PlayerPolicy playerPolicy;
+
   factory AppConfigModel.fromJson(Map<String, dynamic> json) {
     return AppConfigModel(
       playerEngine: json['playerEngine'] as String? ?? 'exoplayer',
@@ -41,6 +47,7 @@ class AppConfigModel {
       whatsappNumber: json['whatsappNumber'] as String? ?? '',
       whatsappMessage: json['whatsappMessage'] as String? ?? '',
       supportHours: json['supportHours'] as String? ?? '',
+      playerPolicy: PlayerPolicy.fromJson(json['playerPolicy']),
     );
   }
 
@@ -57,6 +64,7 @@ class AppConfigModel {
         'whatsappNumber': whatsappNumber,
         'whatsappMessage': whatsappMessage,
         'supportHours': supportHours,
+        'playerPolicy': playerPolicy.toJson(),
       };
 }
 

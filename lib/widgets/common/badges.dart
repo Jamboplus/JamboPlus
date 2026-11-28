@@ -65,11 +65,7 @@ class PremiumBadge extends StatelessWidget {
         vertical: compact ? 2 : 4,
       ),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFD4A017), Color(0xFFF5C842)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
+        color: const Color(0xFFD4A017),
         borderRadius: BorderRadius.circular(6),
         boxShadow: [
           BoxShadow(

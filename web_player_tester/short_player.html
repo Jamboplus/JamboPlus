@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jambo+ Short Player</title>
+    <!-- Shaka Player CDN for direct DASH streams -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/shaka-player/4.7.11/shaka-player.compiled.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #0b0f19;
+            color: #f1f5f9;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 16px;
+        }
+        .container {
+            width: 100%;
+            max-width: 860px;
+            background: #111827;
+            border-radius: 16px;
+            border: 1px solid #1f2937;
+            padding: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 16px;
+        }
+        .title {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #38bdf8;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .badge {
+            background: #0284c7;
+            color: white;
+            font-size: 0.75rem;
+            padding: 3px 8px;
+            border-radius: 9999px;
+            font-weight: 600;
+        }
+        .control-box {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .input-url {
+            flex: 1;
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 12px 14px;
+            color: #fff;
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .input-url:focus {
+            border-color: #38bdf8;
+        }
+        .btn-play {
+            background: #2563eb;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 0 24px;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .btn-play:hover {
+            background: #1d4ed8;
+        }
+        .quick-links {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+        .quick-btn {
+            background: #1e293b;
+            color: #94a3b8;
+            border: 1px solid #334155;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 0.8rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .quick-btn:hover {
+            background: #334155;
+            color: white;
+        }
+        .player-wrapper {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #000;
+            border-radius: 12px;
+            overflow: hidden;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        video, iframe {
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+        }
+        .placeholder-text {
+            color: #64748b;
+            font-size: 0.95rem;
+        }
+        .status-bar {
+            margin-top: 12px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+        .status-dot {
+            display: inline-block;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #10b981;
+            margin-right: 6px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header">
+            <div class="title">
+                <span>▶ Jambo+ Short Player</span>
+                <span class="badge">SINGLE FILE</span>
+            </div>
+            <div style="font-size: 0.8rem; color: #64748b;">Simulates Mobile App Playback</div>
+        </div>
+
+        <!-- Quick Presets -->
+        <div class="quick-links">
+            <button class="quick-btn" onclick="loadPreset('https://nur.mpilalivetv.com/v2/player.php?channel=1')">AzamSport1 V2 (player.php)</button>
+            <button class="quick-btn" onclick="loadPreset('https://nur.mpilalivetv.com/v1/embed?channel=1')">AzamSport1 V1 (embed)</button>
+            <button class="quick-btn" onclick="loadPreset('https://1445733302.rsc.cdn77.org:443/live/eds/AzamSport1/DASH/AzamSport1.mpd')">Direct DASH (.mpd)</button>
+        </div>
+
+        <!-- Single input & Play button -->
+        <div class="control-box">
+            <input id="streamInput" type="text" class="input-url" placeholder="Ingiza link ya kituo..." value="https://nur.mpilalivetv.com/v2/player.php?channel=1">
+            <button class="btn-play" onclick="playNow()">CHEZA SASA</button>
+        </div>
+
+        <!-- Video Display Container -->
+        <div class="player-wrapper">
+            <div id="placeholder" class="placeholder-text">Bofya "CHEZA SASA" kuanza kutazama</div>
+            <iframe id="webFrame" allow="autoplay; encrypted-media; fullscreen" allowfullscreen></iframe>
+            <video id="shakaVideo" controls autoplay playsinline></video>
+        </div>
+
+        <!-- Simple Status Footer -->
+        <div class="status-bar">
+            <div><span class="status-dot" id="dot" style="background:#64748b;"></span><span id="statusText">Tayari</span></div>
+            <div id="engineLabel">App Package: com.jamboplus</div>
+        </div>
+    </div>
+
+    <script>
+        let shakaPlayer = null;
+
+        function loadPreset(url) {
+            document.getElementById('streamInput').value = url;
+            playNow();
+        }
+
+        async function playNow() {
+            const rawUrl = document.getElementById('streamInput').value.trim();
+            if (!rawUrl) return;
+
+            const placeholder = document.getElementById('placeholder');
+            const iframe = document.getElementById('webFrame');
+            const video = document.getElementById('shakaVideo');
+            const statusText = document.getElementById('statusText');
+            const dot = document.getElementById('dot');
+
+            placeholder.style.display = 'none';
+            statusText.innerText = 'Inapakia...';
+            dot.style.background = '#eab308';
+
+            // Clean up previous Shaka instance if any
+            if (shakaPlayer) {
+                try { await shakaPlayer.destroy(); } catch (e) {}
+                shakaPlayer = null;
+            }
+
+            // Decide whether to use WebView (iframe) or Direct DASH (Shaka)
+            if (rawUrl.includes('.mpd')) {
+                // Direct DASH Stream with ClearKey
+                iframe.style.display = 'none';
+                iframe.src = 'about:blank';
+                video.style.display = 'block';
+
+                shaka.polyfill.installAll();
+                shakaPlayer = new shaka.Player(video);
+
+                // ClearKey for AzamSport1
+                shakaPlayer.configure({
+                    drm: {
+                        clearKeys: {
+                            'c31df1600afc33799ecac543331803f2': 'dd2101530e222f545997d4c553787f85'
+                        }
+                    }
+                });
+
+                try {
+                    await shakaPlayer.load(rawUrl);
+                    statusText.innerText = 'Inacheza (Direct DASH)';
+                    dot.style.background = '#10b981';
+                } catch (err) {
+                    statusText.innerText = 'Hitilafu ya Shaka: ' + err.code;
+                    dot.style.background = '#ef4444';
+                }
+            } else {
+                // WebView Gateway (routed through local proxy)
+                video.style.display = 'none';
+                video.pause();
+                iframe.style.display = 'block';
+
+                // Route through local test player proxy on port 8080
+                const proxyUrl = 'http://127.0.0.1:8080/test_player.php?stream_proxy=1&target=' + encodeURIComponent(rawUrl) + '&pkg=com.jamboplus';
+                iframe.src = proxyUrl;
+                statusText.innerText = 'Inacheza (WebView Engine)';
+                dot.style.background = '#10b981';
+            }
+        }
+
+        // Auto play on initial load
+        window.onload = function() {
+            playNow();
+        };
+    </script>
+</body>
+</html>

@@ -102,7 +102,7 @@ class _HowToPayFabState extends State<HowToPayFab>
                   borderRadius: BorderRadius.circular(32),
                   child: Ink(
                     decoration: BoxDecoration(
-                      gradient: AppColors.premiumGradient,
+                      color: AppColors.accentPurple,
                       borderRadius: BorderRadius.circular(32),
                       border: Border.all(
                         color: Colors.white.withValues(alpha: 0.28),

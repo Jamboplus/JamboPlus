@@ -1,9 +1,11 @@
 const express = require('express');
 const { v4: uuidv4 } = require('uuid');
 const { verifyPassword } = require('../crypto-util');
-const { issueAdminToken } = require('../jwt');
+const { issueAdminToken, ADMIN_SESSION_HOURS } = require('../jwt');
+const { createLoginRateLimiter } = require('../middleware/loginRateLimit');
 const { audit, loadAppConfigRow } = require('../db');
 const { adminAuthMiddleware } = require('../middleware/adminAuth');
+const { DEFAULT_PLAYER_POLICY, overridesFromAdminInput } = require('../player-policy');
 const {
   parseBool,
   parseInt: parseIntSafe,
@@ -14,6 +16,12 @@ const {
   userToJson,
   appConfigForAdmin,
 } = require('../serializers');
+
+/** Header-safe single-line text (Referer / Origin / User-Agent). */
+function cleanHeaderValue(raw, fallback = '') {
+  if (raw == null) return fallback;
+  return String(raw).replace(/[\r\n]+/g, ' ').trim().slice(0, 1000);
+}
 
 function normalizePhoneDigits(raw) {
   return String(raw || '').replace(/\D/g, '');
@@ -132,27 +140,66 @@ function findUserForAccess(db, body = {}) {
 function createAdminRoutes(db) {
   const router = express.Router();
 
-  router.post('/login', (req, res) => {
-    const email = (req.body.email || '').trim().toLowerCase();
-    const password = req.body.password || '';
-    if (!email || !password) {
-      return res.status(400).json({ error: 'email and password required' });
+  const loginLimiter = createLoginRateLimiter();
+
+  /**
+   * Password-only login: `{ password }`. The admin is whichever account owns that
+   * password. `email` is still accepted (older builds) and narrows the match.
+   * The session lasts exactly 24 hours.
+   */
+  router.post('/login', async (req, res) => {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const password = typeof req.body.password === 'string' ? req.body.password : '';
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!password) {
+      return res.status(400).json({ error: 'password required' });
     }
 
-    const row = db.prepare('SELECT id, email, password_hash, role FROM admins WHERE email = ?').get(email);
-    if (!row || !verifyPassword(password, row.password_hash)) {
+    const wait = loginLimiter.retryAfterSeconds(ip);
+    if (wait > 0) {
+      res.set('Retry-After', String(wait));
+      return res.status(429).json({
+        error: `Majaribio mengi. Subiri dakika ${Math.ceil(wait / 60)} kisha jaribu tena.`,
+        retryAfterSeconds: wait,
+      });
+    }
+
+    const admins = email
+      ? db.prepare('SELECT id, email, password_hash, role FROM admins WHERE email = ?').all(email)
+      : db.prepare('SELECT id, email, password_hash, role FROM admins ORDER BY rowid').all();
+    // Check every account (no early exit on the first mismatch) to keep timing flat.
+    let row = null;
+    for (const candidate of admins) {
+      if (verifyPassword(password, candidate.password_hash) && !row) row = candidate;
+    }
+
+    if (!row) {
+      loginLimiter.recordFailure(ip);
+      // Slow down guessing a little without blocking the event loop.
+      await new Promise((resolve) => setTimeout(resolve, 400));
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
-    const token = issueAdminToken({ adminId: row.id, email: row.email, role: row.role });
+    loginLimiter.recordSuccess(ip);
+    const { token, expiresAt } = issueAdminToken({ adminId: row.id, email: row.email, role: row.role });
+    audit(db, row.id, 'admin.login');
     return res.json({
       token,
-      expiresInHours: 24,
+      expiresInHours: ADMIN_SESSION_HOURS,
+      expiresAt,
       admin: { id: row.id, email: row.email, role: row.role },
     });
   });
 
   router.use(adminAuthMiddleware);
+
+  /** Cheap check the admin app uses to confirm the saved session is still valid. */
+  router.get('/session', (req, res) => {
+    res.json({
+      admin: { id: req.admin.adminId, email: req.admin.email, role: req.admin.role },
+      expiresAt: req.admin.expiresAt,
+    });
+  });
 
   router.get('/dashboard', (req, res) => {
     const nowIso = new Date().toISOString();
@@ -400,8 +447,9 @@ function createAdminRoutes(db) {
       INSERT INTO channels (
         id, name, image, category, description, is_premium, is_live,
         stream_url, player_engine, drm_type, drm_license_url, drm_clear_key,
+        stream_referer, stream_origin, stream_user_agent,
         sort_order, enabled
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       id,
       name,
@@ -415,6 +463,9 @@ function createAdminRoutes(db) {
       req.body.drmType ?? null,
       req.body.drmLicenseUrl ?? null,
       req.body.drmClearKey ?? null,
+      cleanHeaderValue(req.body.streamReferer),
+      cleanHeaderValue(req.body.streamOrigin),
+      cleanHeaderValue(req.body.streamUserAgent),
       parseIntSafe(req.body.sortOrder),
       parseBool(req.body.enabled, true) ? 1 : 0,
     );
@@ -432,6 +483,7 @@ function createAdminRoutes(db) {
         name = ?, image = ?, category = ?, description = ?,
         is_premium = ?, is_live = ?, stream_url = ?,
         player_engine = ?, drm_type = ?, drm_license_url = ?, drm_clear_key = ?,
+        stream_referer = ?, stream_origin = ?, stream_user_agent = ?,
         sort_order = ?, enabled = ?
       WHERE id = ?
     `).run(
@@ -446,6 +498,9 @@ function createAdminRoutes(db) {
       Object.prototype.hasOwnProperty.call(req.body, 'drmType') ? req.body.drmType : current.drm_type,
       Object.prototype.hasOwnProperty.call(req.body, 'drmLicenseUrl') ? req.body.drmLicenseUrl : current.drm_license_url,
       Object.prototype.hasOwnProperty.call(req.body, 'drmClearKey') ? req.body.drmClearKey : current.drm_clear_key,
+      Object.prototype.hasOwnProperty.call(req.body, 'streamReferer') ? cleanHeaderValue(req.body.streamReferer) : (current.stream_referer || ''),
+      Object.prototype.hasOwnProperty.call(req.body, 'streamOrigin') ? cleanHeaderValue(req.body.streamOrigin) : (current.stream_origin || ''),
+      Object.prototype.hasOwnProperty.call(req.body, 'streamUserAgent') ? cleanHeaderValue(req.body.streamUserAgent) : (current.stream_user_agent || ''),
       Object.prototype.hasOwnProperty.call(req.body, 'sortOrder') ? parseIntSafe(req.body.sortOrder) : current.sort_order,
       parseBool(req.body.enabled, current.enabled === 1) ? 1 : 0,
       req.params.id,
@@ -598,19 +653,37 @@ function createAdminRoutes(db) {
             : digits;
       }
     }
+
+    // Remote player policy: send `playerPolicy` (object or JSON text) to replace the
+    // overrides, or `{}` / '' to go back to the server defaults.
+    let playerPolicyJson = current.player_policy_json || '{}';
+    if (Object.prototype.hasOwnProperty.call(req.body, 'playerPolicy')) {
+      try {
+        playerPolicyJson = JSON.stringify(overridesFromAdminInput(req.body.playerPolicy));
+      } catch (e) {
+        return res.status(400).json({ error: e.message });
+      }
+    }
+
+    // A User-Agent equal to the shipped default is stored as blank so future default
+    // fixes still reach everyone.
+    let userAgent = req.body.userAgent ?? current.user_agent;
+    if (String(userAgent).trim() === DEFAULT_PLAYER_POLICY.userAgent) userAgent = '';
+
     db.prepare(`
       UPDATE app_config SET
         player_engine = ?, drm_type = ?, stream_origin = ?, stream_referer = ?,
         user_agent = ?, token_refresh_url = ?, stream_user_id = ?,
         app_api_key = ?, app_api_secret = ?, maintenance_mode = ?,
-        whatsapp_number = ?, whatsapp_message = ?, support_hours = ?
+        whatsapp_number = ?, whatsapp_message = ?, support_hours = ?,
+        player_policy_json = ?
       WHERE id = 1
     `).run(
       req.body.playerEngine ?? current.player_engine,
       req.body.drmType ?? current.drm_type,
       req.body.streamOrigin ?? current.stream_origin,
       req.body.streamReferer ?? current.stream_referer,
-      req.body.userAgent ?? current.user_agent,
+      userAgent,
       req.body.tokenRefreshUrl ?? current.token_refresh_url,
       req.body.streamUserId ?? current.stream_user_id,
       req.body.appApiKey ?? current.app_api_key,
@@ -619,6 +692,7 @@ function createAdminRoutes(db) {
       whatsappNumber,
       req.body.whatsappMessage ?? req.body.whatsapp_message ?? current.whatsapp_message,
       req.body.supportHours ?? req.body.support_hours ?? current.support_hours,
+      playerPolicyJson,
     );
     audit(db, req.admin.adminId, 'app_config.update');
     return res.json(appConfigForAdmin(loadAppConfigRow(db)));

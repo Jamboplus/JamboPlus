@@ -5,7 +5,7 @@ import android.net.Uri
 /** Mirrors Dart [playback_http_headers.dart]. */
 object PlaybackHttpHeaders {
     const val USER_AGENT =
-        "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36"
+        "Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36"
 
     private val browserOnlyHeaders = setOf(
         "sec-fetch-dest",
@@ -103,8 +103,8 @@ object PlaybackHttpHeaders {
             lower.contains("/player/") ||
             lower.contains("/play/")
         ) {
-            // Same marker Washa sends — stream hosts allowlist this package.
-            headers["X-Requested-With"] = "com.washatv"
+            // Authorized marker for JamboPlus
+            headers["X-Requested-With"] = "com.jamboplus"
         }
         return headers
     }
@@ -129,7 +129,7 @@ object PlaybackHttpHeaders {
             lower.contains("/player/") ||
             lower.contains("/play/")
         ) {
-            putHeader("X-Requested-With", "com.washatv")
+            putHeader("X-Requested-With", "com.jamboplus")
         }
         if (isDirectMediaUrl(streamUrl)) {
             val drop = merged.keys.filter { it.lowercase() in browserOnlyHeaders }
@@ -140,15 +140,19 @@ object PlaybackHttpHeaders {
             if (host.isNotEmpty()) {
                 val originKey = merged.keys.firstOrNull { it.equals("Origin", ignoreCase = true) }
                 val refererKey = merged.keys.firstOrNull { it.equals("Referer", ignoreCase = true) }
-                if (originKey != null && merged[originKey].orEmpty().lowercase().contains(host)) {
+                val hasExplicitOrigin = sessionHeaders.keys.any { it.equals("Origin", ignoreCase = true) }
+                val hasExplicitReferer = sessionHeaders.keys.any { it.equals("Referer", ignoreCase = true) }
+                if (!hasExplicitOrigin && originKey != null && merged[originKey].orEmpty().lowercase().contains(host)) {
                     merged.remove(originKey)
                 }
-                if (refererKey != null && merged[refererKey].orEmpty().lowercase().contains(host)) {
+                if (!hasExplicitReferer && refererKey != null && merged[refererKey].orEmpty().lowercase().contains(host)) {
                     merged.remove(refererKey)
                 }
             }
             merged["Accept"] = "*/*"
         }
+        // Always re-apply sessionHeaders to ensure explicit admin headers take absolute precedence
+        sessionHeaders.forEach(::putHeader)
         putHeader("User-Agent", merged["User-Agent"] ?: USER_AGENT)
         return merged
     }

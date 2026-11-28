@@ -52,6 +52,36 @@ class GatewayStreamExtractor {
         (html.length < 200 && html.toLowerCase().contains('blocked'));
     if (blocked) return null;
 
+    final v2Match = RegExp(r'''window\.__PLAYER_CONFIG__\s*=\s*["']([^"']+)["']''').firstMatch(html);
+    if (v2Match != null) {
+      final configPayload = v2Match.group(1);
+      if (configPayload != null && configPayload.isNotEmpty) {
+        const v2Key = 'C9aK2t8wS5m1vTvN3uR7hD4tV8s6c2b1x0y9z8w7v6u5t4s3r2q1';
+        final decryptedJson = _xorDecrypt(configPayload, v2Key);
+        if (decryptedJson.isNotEmpty) {
+          try {
+            final json = jsonDecode(decryptedJson);
+            final keyPart = json['keyPart'] as String? ?? '';
+            final payloadEnc = json['payload'] as String? ?? '';
+            final keysEnc = json['keys'] as String? ?? '';
+            final streamUrl = (payloadEnc.isNotEmpty && keyPart.isNotEmpty)
+                ? _xorDecrypt(payloadEnc, keyPart)
+                : '';
+            final clearKeyRaw = (keysEnc.isNotEmpty && keyPart.isNotEmpty)
+                ? _xorDecrypt(keysEnc, keyPart)
+                : '';
+            if (streamUrl.isNotEmpty) {
+              return GatewayExtracted(
+                streamUrl: streamUrl,
+                isHls: streamUrl.toLowerCase().contains('.m3u8'),
+                clearKeyRaw: clearKeyRaw,
+              );
+            }
+          } catch (_) {}
+        }
+      }
+    }
+
     final fields = _parseFields(html, requireStream: true);
     if (fields != null) return _toExtracted(fields);
 

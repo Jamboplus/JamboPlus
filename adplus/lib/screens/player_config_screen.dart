@@ -15,9 +15,6 @@ class PlayerConfigScreen extends StatefulWidget {
 }
 
 class _PlayerConfigScreenState extends State<PlayerConfigScreen> {
-  final _origin = TextEditingController();
-  final _referer = TextEditingController();
-  final _userAgent = TextEditingController();
   final _refreshUrl = TextEditingController();
   final _streamUserId = TextEditingController();
   final _apiKey = TextEditingController();
@@ -46,9 +43,6 @@ class _PlayerConfigScreenState extends State<PlayerConfigScreen> {
 
   @override
   void dispose() {
-    _origin.dispose();
-    _referer.dispose();
-    _userAgent.dispose();
     _refreshUrl.dispose();
     _streamUserId.dispose();
     _apiKey.dispose();
@@ -63,9 +57,6 @@ class _PlayerConfigScreenState extends State<PlayerConfigScreen> {
     _player = c['playerEngine'] as String? ?? 'exoplayer';
     _drm = c['drmType'] as String? ?? 'none';
     _maintenance = c['maintenanceMode'] == true;
-    _origin.text = c['streamOrigin'] as String? ?? '';
-    _referer.text = c['streamReferer'] as String? ?? '';
-    _userAgent.text = c['userAgent'] as String? ?? '';
     _refreshUrl.text = c['tokenRefreshUrl'] as String? ?? '';
     _streamUserId.text = c['streamUserId'] as String? ?? '';
     _apiKey.text = c['appApiKey'] as String? ?? '';
@@ -102,9 +93,10 @@ class _PlayerConfigScreenState extends State<PlayerConfigScreen> {
       await context.read<AdminState>().saveAppConfig({
         'playerEngine': _player,
         'drmType': _drm,
-        'streamOrigin': _origin.text.trim(),
-        'streamReferer': _referer.text.trim(),
-        'userAgent': _userAgent.text.trim(),
+        // Headers are set per channel now; clear any old global values.
+        'streamOrigin': '',
+        'streamReferer': '',
+        'userAgent': '',
         'tokenRefreshUrl': _refreshUrl.text.trim(),
         'streamUserId': _streamUserId.text.trim(),
         'appApiKey': _apiKey.text.trim(),
@@ -187,24 +179,6 @@ class _PlayerConfigScreenState extends State<PlayerConfigScreen> {
                     DropdownMenuItem(value: 'widevine', child: Text('Widevine')),
                   ],
                   onChanged: (v) => setState(() => _drm = v ?? _drm),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _origin,
-                  style: AdminTheme.body(14, color: AdminColors.textPrimary),
-                  decoration: const InputDecoration(labelText: 'Stream Origin'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _referer,
-                  style: AdminTheme.body(14, color: AdminColors.textPrimary),
-                  decoration: const InputDecoration(labelText: 'Referer'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _userAgent,
-                  style: AdminTheme.body(14, color: AdminColors.textPrimary),
-                  decoration: const InputDecoration(labelText: 'User-Agent'),
                 ),
                 const SizedBox(height: 12),
                 TextField(

@@ -22,7 +22,7 @@ class SectionHeader extends StatelessWidget {
             width: 4,
             height: 22,
             decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
+              color: AppColors.primaryIndigo,
               borderRadius: BorderRadius.circular(2),
             ),
           ),

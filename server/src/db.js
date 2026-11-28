@@ -35,6 +35,9 @@ function migrate(db) {
       drm_type TEXT,
       drm_license_url TEXT,
       drm_clear_key TEXT,
+      stream_referer TEXT NOT NULL DEFAULT '',
+      stream_origin TEXT NOT NULL DEFAULT '',
+      stream_user_agent TEXT NOT NULL DEFAULT '',
       sort_order INTEGER NOT NULL DEFAULT 0,
       enabled INTEGER NOT NULL DEFAULT 1
     );
@@ -101,12 +104,34 @@ function migrate(db) {
   migrateUserDeviceColumns(db);
   migrateChannelWatchColumns(db);
   migrateAppConfigSupportColumns(db);
+  migrateAppConfigPlayerPolicy(db);
+}
+
+/** Remote player tuning (see player-policy.js). Stores only admin overrides. */
+function migrateAppConfigPlayerPolicy(db) {
+  const cols = db.prepare('PRAGMA table_info(app_config)').all().map((c) => c.name);
+  if (!cols.includes('player_policy_json')) {
+    db.exec("ALTER TABLE app_config ADD COLUMN player_policy_json TEXT NOT NULL DEFAULT '{}'");
+    // One-time: the old seed value made every stream request identify as
+    // "JamboPlus/1.0", which many CDNs reject. Blank means "use the policy's
+    // browser User-Agent".
+    db.prepare("UPDATE app_config SET user_agent = '' WHERE user_agent = 'JamboPlus/1.0'").run();
+  }
 }
 
 function migrateChannelWatchColumns(db) {
   const cols = db.prepare('PRAGMA table_info(channels)').all().map((c) => c.name);
   if (!cols.includes('watch_count')) {
     db.exec('ALTER TABLE channels ADD COLUMN watch_count INTEGER NOT NULL DEFAULT 0');
+  }
+  if (!cols.includes('stream_referer')) {
+    db.exec("ALTER TABLE channels ADD COLUMN stream_referer TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cols.includes('stream_origin')) {
+    db.exec("ALTER TABLE channels ADD COLUMN stream_origin TEXT NOT NULL DEFAULT ''");
+  }
+  if (!cols.includes('stream_user_agent')) {
+    db.exec("ALTER TABLE channels ADD COLUMN stream_user_agent TEXT NOT NULL DEFAULT ''");
   }
   db.prepare("UPDATE channels SET category = 'Trending' WHERE category = 'Wanyama'").run();
 }
@@ -171,7 +196,7 @@ function seedIfEmpty(db) {
       user_agent, token_refresh_url, stream_user_id,
       app_api_key, app_api_secret, maintenance_mode
     ) VALUES (1, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
-  `).run('exoplayer', 'none', '', '', 'JamboPlus/1.0', '', '', apiKey, apiSecret);
+  `).run('exoplayer', 'none', '', '', '', '', '', apiKey, apiSecret);
 
   const carouselRows = [
     ['1', 'https://picsum.photos/seed/soka1/800/400', 'Mpira wa Moja kwa Moja', '', 0],

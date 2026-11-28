@@ -71,9 +71,7 @@ class _NativeStreamPlayerState extends State<NativeStreamPlayer> {
   }
 
   Future<void> _open() async {
-    final headers = widget.source.headers.isNotEmpty
-        ? widget.source.headers
-        : mergePlaybackHeaders(widget.source.url);
+    final headers = mergePlaybackHeaders(widget.source.url, widget.source.headers.isEmpty ? null : widget.source.headers);
     try {
       final id = await widget.controller.openNative(
         url: widget.source.url,
@@ -81,6 +79,8 @@ class _NativeStreamPlayerState extends State<NativeStreamPlayer> {
         drm: widget.source.drm.name,
         clearKey: widget.source.clearKey,
         licenseUrl: widget.source.licenseUrl,
+        quality: widget.source.quality,
+        policy: widget.source.policy.nativeJson,
       );
       if (!mounted || _closed) {
         if (id != null && id >= 0) {

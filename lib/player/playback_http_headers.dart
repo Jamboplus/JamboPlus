@@ -1,11 +1,11 @@
 import 'package:jamboplus/player/cdn_token_headers.dart';
 
 const playbackChromeUserAgent =
-    'Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36';
+    'Mozilla/5.0 (Linux; Android 14; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.6723.107 Mobile Safari/537.36';
 
 /// Stream/embed gateways authorize via `X-Requested-With`.
-/// Must match Washa (`com.washatv`) or servers answer "App Haijatambuliwa".
-const playbackAppPackageMarker = 'com.washatv';
+/// Must match JamboPlus (`com.jamboplus`) or registered partner packages.
+const playbackAppPackageMarker = 'com.jamboplus';
 
 const _browserOnlyHeaders = {
   'sec-fetch-dest',
@@ -143,6 +143,9 @@ Map<String, String> playbackHttpHeaders(String rawUrl) {
       lower.contains('/player/') ||
       lower.contains('/play/')) {
     headers['X-Requested-With'] = playbackAppPackageMarker;
+    headers['x-package-id'] = playbackAppPackageMarker;
+    headers['x-app-package'] = playbackAppPackageMarker;
+    headers['X-Package-Name'] = playbackAppPackageMarker;
   }
   return headers;
 }
@@ -185,14 +188,23 @@ Map<String, String> mergePlaybackHeaders(
     if (host.isNotEmpty) {
       final origin = _headerIgnoreCase(merged, 'origin');
       final referer = _headerIgnoreCase(merged, 'referer');
-      if (origin != null && origin.toLowerCase().contains(host)) {
+      // Only remove if NOT explicitly passed via fromApi
+      final hasExplicitOrigin = fromApi != null && fromApi.keys.any((k) => k.toLowerCase() == 'origin');
+      final hasExplicitReferer = fromApi != null && fromApi.keys.any((k) => k.toLowerCase() == 'referer');
+      if (!hasExplicitOrigin && origin != null && origin.toLowerCase().contains(host)) {
         merged.removeWhere((key, _) => key.toLowerCase() == 'origin');
       }
-      if (referer != null && referer.toLowerCase().contains(host)) {
+      if (!hasExplicitReferer && referer != null && referer.toLowerCase().contains(host)) {
         merged.removeWhere((key, _) => key.toLowerCase() == 'referer');
       }
     }
     merged['Accept'] = '*/*';
+  }
+  // Re-apply any explicit fromApi headers to guarantee they are never stripped
+  if (fromApi != null) {
+    fromApi.forEach((key, value) {
+      putHeader(key.toString(), value?.toString() ?? '');
+    });
   }
   return merged;
 }
@@ -229,4 +241,36 @@ String _canonicalHeaderName(String name) {
     default:
       return name;
   }
+}
+
+class ParsedStreamUrl {
+  final String url;
+  final Map<String, String> inlineHeaders;
+  const ParsedStreamUrl(this.url, this.inlineHeaders);
+}
+
+ParsedStreamUrl parseInlineHeaders(String rawUrl) {
+  final trimmed = rawUrl.trim();
+  if (!trimmed.contains('|')) {
+    return ParsedStreamUrl(trimmed, const {});
+  }
+  final parts = trimmed.split('|');
+  final mainUrl = parts[0].trim();
+  final headers = <String, String>{};
+  for (int i = 1; i < parts.length; i++) {
+    final segment = parts[i].trim();
+    if (segment.isEmpty) continue;
+    final pairs = segment.split('&');
+    for (final pair in pairs) {
+      final eqIdx = pair.indexOf('=');
+      if (eqIdx > 0) {
+        final key = pair.substring(0, eqIdx).trim();
+        final value = pair.substring(eqIdx + 1).trim();
+        if (key.isNotEmpty && value.isNotEmpty) {
+          headers[key] = value;
+        }
+      }
+    }
+  }
+  return ParsedStreamUrl(mainUrl, headers);
 }

@@ -76,15 +76,7 @@ class _ChannelGridCardState extends State<ChannelGridCard> {
                   IgnorePointer(
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: const [0.45, 1.0],
-                          colors: [
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.45),
-                          ],
-                        ),
+                        color: Colors.black.withValues(alpha: 0.28),
                       ),
                     ),
                   ),
@@ -208,15 +200,7 @@ class _ChannelHorizontalCardState extends State<ChannelHorizontalCard> {
                 IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        stops: const [0.5, 1.0],
-                        colors: [
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.42),
-                        ],
-                      ),
+                      color: Colors.black.withValues(alpha: 0.28),
                     ),
                   ),
                 ),

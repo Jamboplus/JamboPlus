@@ -1,0 +1,662 @@
+[
+  {
+    "id": 1,
+    "position": 1,
+    "channel_name": "AzamSport1",
+    "channel_id": "CH-3974c2cd-9ec4-4d03-82b1-9c993973e487",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamSport1/DASH/AzamSport1.mpd",
+    "clear_key": "c31df1600afc33799ecac543331803f2:dd2101530e222f545997d4c553787f85",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 2,
+    "position": 2,
+    "channel_name": "AzamSport2",
+    "channel_id": "CH-671a5262-f771-4691-b968-8a63d88a1e53",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamSport2/DASH/AzamSport2.mpd",
+    "clear_key": "739e7499125b31cc9948da8057b84cf9:1b7d44d798c351acc02f33ddfbb7682a",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 3,
+    "position": 3,
+    "channel_name": "AzamSport3",
+    "channel_id": "CH-a8f7959c-f424-4064-8b71-6c125da488ff",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamSport3/DASH/AzamSport3.mpd",
+    "clear_key": "2f12d7b889de381a9fb5326ca3aa166d:51c2d733a54306fdf89acd4c9d4f6005",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 4,
+    "position": 4,
+    "channel_name": "AzamSport4",
+    "channel_id": "6a2d199d6730074e79921e4d",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamSport4/DASH/AzamSport4.mpd",
+    "clear_key": "fbcac74e355b3b5d9b6cbc56c7597dbf:5f980e872b378d88b46f656a806205c3",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 5,
+    "position": 5,
+    "channel_name": "AzamSport5",
+    "channel_id": "6a9e852599621f1ba92289cb",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamSports5/DASH/AzamSports5.mpd",
+    "clear_key": "74d9bab77dd936fd9d0dba11736729ce:78c9ac7ad2ffe2e6eb1d082ef4c65578",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 6,
+    "position": 6,
+    "channel_name": "AzamOne",
+    "channel_id": "6880e97da5050961320d1557",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AzamOne/DASH/AzamOne.mpd",
+    "clear_key": "b5cbe1bb5acf3c7f9995be428245cfcd:89f1188a11e5e000d4443eb27ca378e1",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 7,
+    "position": 7,
+    "channel_name": "AzamTwo",
+    "channel_id": "6a4a247f06c6bb2b483bc570",
+    "mpd_url": "https://nur.mpilalivetv.com/v2/manifest.php?ch=AzamTwo",
+    "clear_key": "18f515fd536b3e728e9844e77d9f0fa8:c96dfd9b65560f87a1a95b8aeda0432d",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 8,
+    "position": 8,
+    "channel_name": "ChekaPlusTV",
+    "channel_id": "CH-b4fbd2a1-0a34-4230-9c2c-6ba355824308",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/ChekaPlusTV/DASH/ChekaPlusTV.mpd",
+    "clear_key": "4dce7643f03c3327832b657d74056b6b:8b8675b9d2ff24dd7c7619d86a698231",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 9,
+    "position": 9,
+    "channel_name": "SinemaZetu",
+    "channel_id": "688cb98063a66635c9fd42ec",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/SinemaZetu/DASH/SinemaZetu.mpd",
+    "clear_key": "d628ae37a8f0336b970f250d9699461e:1194c3d60bb494aabe9114ca46c2738e",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 10,
+    "position": 10,
+    "channel_name": "CrownTv",
+    "channel_id": "CH-3599d341-6586-41e9-a981-585fded1afdb",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/CrownTv/DASH/CrownTv.mpd",
+    "clear_key": "e3eb6e0656ec3c22aa308aaa3f82c565:a7634d6defd2c255135095c45bc442fb",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 11,
+    "position": 11,
+    "channel_name": "KIXMovies",
+    "channel_id": "CH-ee444a54-161b-43f7-ba7d-1f981a9546a9",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/KIXMovies/DASH/KIXMovies.mpd",
+    "clear_key": "a7e155b282f33335ae8d553f169f443c:c3fdcfd5d509f1ed8550d76a525e34e5",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 12,
+    "position": 12,
+    "channel_name": "UTV",
+    "channel_id": "CH-bb01e6a9-65ce-45e7-8da2-16be5aec6acc",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/UTV/DASH/UTV.mpd",
+    "clear_key": "31b8fc6289fe3ca698588a59d845160c:f8c4e73f419cb80db3bdf4a974e31894",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 13,
+    "position": 13,
+    "channel_name": "WasafiTV",
+    "channel_id": "680764383953f75622b789dd",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/WasafiTV/DASH/WasafiTV.mpd",
+    "clear_key": "8714fe102679348e9c76cfd315dacaa0:a8b86ceda831061c13c7c4c67bd77f8e",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 14,
+    "position": 14,
+    "channel_name": "ZBC",
+    "channel_id": "6a3af2746f56eb33b16ece48",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/ZBC/DASH/ZBC.mpd",
+    "clear_key": "902151820a5d3092900813d64b469805:4bda108258afa495a9d5329d64d9e5c7",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 15,
+    "position": 15,
+    "channel_name": "Premier sports 1",
+    "channel_id": "Premiersports1",
+    "mpd_url": "https://a166aivottlinear-a.akamaihd.net/OTTB/fra-nitro/live/dash/enc/vwq77hfgzw/out/v1/b858e0b845c64cec953887bd4269e4ea/cenc.mpd",
+    "clear_key": "1444f4235529f183f0a5a486befe9cdb:e5e3fec67a1bb3472a2089c8a0a2557f",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 16,
+    "position": 16,
+    "channel_name": "Premier sports 2",
+    "channel_id": "Premiersports2",
+    "mpd_url": "https://a166aivottlinear-a.akamaihd.net/OTTB/lhr-nitro/live/clients/dash/enc/bcj3iscpd6/out/v1/fcd137b391214f7cb99dd4d7be90ca87/cenc.mpd",
+    "clear_key": "1a5df53609ebc9857898c490f4724918:77f62980d582ec541280796acf8b2d19",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 17,
+    "position": 17,
+    "channel_name": "AXN MOVIES",
+    "channel_id": "AXN",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/axn/dash_live_ez/axn.mpd",
+    "clear_key": "e4f79d996c3449fea0186c921d601115:99c794f08ce50ebe75eb7e57f397f8e3",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 18,
+    "position": 18,
+    "channel_name": "AXN",
+    "channel_id": "AXN_MOVIES",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/axn_white/dash_live_ez/axn_white.mpd",
+    "clear_key": "0cff80d5449a48e9a11865ef1532cecf:cd64df4904f900d2b513ecc7aa019b32",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 19,
+    "position": 19,
+    "channel_name": "BABY TV",
+    "channel_id": "BABY_TV",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/BABYTV/dash_live_ez/BABYTV.mpd",
+    "clear_key": "7556319f3ce54d51b955fa0887ee7388:d36a3893e796b5934d17fd866f133a82",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 20,
+    "position": 20,
+    "channel_name": "AMC",
+    "channel_id": "AMC",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/amc_hd/dash_live_ez/amc_hd.mpd",
+    "clear_key": "135fc8757cb349dc89ffc7174ab2fd49:065008afac7cba180ac889a965fec7cc",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 21,
+    "position": 21,
+    "channel_name": "AMC BREAK",
+    "channel_id": "AMC_BREAK",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/blaze/dash_live_ez/blaze.mpd",
+    "clear_key": "bf849c4337464c4682ec95f76b3af9fc:e2d1e53b9c63394e9db0090e2782a87f",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 22,
+    "position": 22,
+    "channel_name": "A3 SERIES",
+    "channel_id": "A3SERIES",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/atreseries_hd/dash_live_ez/atreseries_hd.mpd",
+    "clear_key": "76322e6a6b954d549c289429922c867a:5965dab8679d9e6531166fa2883c3fd6",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 23,
+    "position": 23,
+    "channel_name": "24 HORAS TVE",
+    "channel_id": "24_HORAS_TVE",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/24h_tve/dash_live_ez/24h_tve.mpd",
+    "clear_key": "e5cc82e95b404a8287496cc16831eb8a:e06ac59ab359f26fc5dfb19b1c4c1677",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 24,
+    "position": 24,
+    "channel_name": "A PUNT",
+    "channel_id": "APUNT",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/a_punt_hd/dash_live_ez/a_punt_hd.mpd",
+    "clear_key": "1d5d2d73938d43668573a714215e6ac8:e60925a48ff320265d0c5973c30cf203",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 25,
+    "position": 25,
+    "channel_name": "AMC CRIME",
+    "channel_id": "AMC_CRIME",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/crimen/dash_live_ez/crimen.mpd",
+    "clear_key": "9f71d55c4b0e4c57871180bd06ce832a:55faa0cb0117cb7060972dfd4f87d537",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 26,
+    "position": 26,
+    "channel_name": "ANTENA 3",
+    "channel_id": "ANTENA_3",
+    "mpd_url": "https://cache07.zapitv.com/live/eds_c2/test/dash_live_ez/test.mpd",
+    "clear_key": "4b0df13e55ea4ea196c2da379ef34be5:336eacb3a4ec3c35dca11c848b1630ea",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 27,
+    "position": 27,
+    "channel_name": "Beinsport 2 English",
+    "channel_id": "a151aivottlinear-a.akamaihd",
+    "mpd_url": "https://a151aivottlinear-a.akamaihd.net/OTTB/sin-nitro/live/dash/enc/8m8cd46i1t/out/v1/83985c68e4174e90a58a1f2c024be4c9/cenc.mpd",
+    "clear_key": "0b42be2664d7e811d04f3e504e0924c5:ae24090123b8c72ac5404dc152847cb8",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 28,
+    "position": 28,
+    "channel_name": "Bein Sports 3 English",
+    "channel_id": "a151aivottlinear-a.akamaihd.net",
+    "mpd_url": "https://a151aivottlinear-a.akamaihd.net/OTTB/sin-nitro/live/dash/enc/q4u5nwaogz/out/v1/18de6d3e65934f3a8de4358e69eab86c/cenc.mpd",
+    "clear_key": "7995c724a13748ed970840a8ab5bb9b3:67bdaf1e2175b9ff682fcdf0e2354b1e",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 29,
+    "position": 29,
+    "channel_name": "MNX MOVIES",
+    "channel_id": "mnx-movies",
+    "mpd_url": "https://times-ott-live.akamaized.net/mnxhd_wv_drm/index.mpd",
+    "clear_key": "40f019b86241d23ef075633fd7f1e927:058dec845bd340178a388edd104a015e",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 30,
+    "position": 30,
+    "channel_name": "MOVIE NOW",
+    "channel_id": "MOVIE-NOW",
+    "mpd_url": "https://times-ott-live.akamaized.net/moviesnow_wv_drm/index.mpd",
+    "clear_key": "40f019b86241d23ef075633fd7f1e927:058dec845bd340178a388edd104a015e",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 31,
+    "position": 31,
+    "channel_name": "Bein Sports 1",
+    "channel_id": "83536910d8034e9b9895a20fbe1c1687",
+    "mpd_url": "https://a166aivottlinear-a.akamaihd.net/OTTB/syd-nitro/live/clients/dash/enc/ghwcl6hv68/out/v1/83536910d8034e9b9895a20fbe1c1687/cenc.mpd",
+    "clear_key": "335dad778109954503dcbb21dc92015f:24bfd75d436cbf73168a2a2dccd40281",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 32,
+    "position": 32,
+    "channel_name": "Bein Sports 2",
+    "channel_id": "83985c68e4174e90a58a1f2c024be4c9",
+    "mpd_url": "https://a166aivottlinear-a.akamaihd.net/OTTB/syd-nitro/live/clients/dash/enc/8m8cd46i1t/out/v1/83985c68e4174e90a58a1f2c024be4c9/cenc.mpd",
+    "clear_key": "0b42be2664d7e811d04f3e504e0924c5:ae24090123b8c72ac5404dc152847cb8",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 33,
+    "position": 33,
+    "channel_name": "Bein Sports 3",
+    "channel_id": "18de6d3e65934f3a8de4358e69eab86c",
+    "mpd_url": "https://a166aivottlinear-a.akamaihd.net/OTTB/syd-nitro/live/clients/dash/enc/q4u5nwaogz/out/v1/18de6d3e65934f3a8de4358e69eab86c/cenc.mpd",
+    "clear_key": "7995c724a13748ed970840a8ab5bb9b3:67bdaf1e2175b9ff682fcdf0e2354b1e",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 34,
+    "position": 34,
+    "channel_name": "Premiere Sports 3",
+    "channel_id": "f23069c61dbf4e00890a40b705a84079",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/6onrfniyry/out/v1/f23069c61dbf4e00890a40b705a84079/cenc.mpd",
+    "clear_key": "d23f7433798a652a7d4f6791d9e1036c:4942eebd598b5727c5cc484cc62b52e8",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 35,
+    "position": 35,
+    "channel_name": "Premiere Sports 4",
+    "channel_id": "fd2ed9916d994f09a3bd62b64141b9cb",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/tirjor64kh/out/v1/fd2ed9916d994f09a3bd62b64141b9cb/cenc.mpd",
+    "clear_key": "e23365c2ad97870c871712b73f0d6195:58709c714320bb862dbd07270df81c94",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 36,
+    "position": 36,
+    "channel_name": "Premiere Sports 5",
+    "channel_id": "08265453c8f64d9fbeb3cf43764403a8",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/1obktrybht/out/v1/08265453c8f64d9fbeb3cf43764403a8/cenc.mpd",
+    "clear_key": "332f62eb3cae824e98a4124da29a7d31:d1698cda3d040f9051125a61745b596b",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 37,
+    "position": 37,
+    "channel_name": "Sportv 2",
+    "channel_id": "631b48c8d9ea437e8309d1a4b55acef5",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/dsa3hwuhd1/out/v1/631b48c8d9ea437e8309d1a4b55acef5/cenc.mpd",
+    "clear_key": "3de028eafb3b2caffec03be1c1c818b3:8fbdd8a9ae6748696bb13e547bb093fc",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 38,
+    "position": 38,
+    "channel_name": "Sportv 3",
+    "channel_id": "add7499679b0422cb6791f7701f95ecc",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/6otiglnptp/out/v1/add7499679b0422cb6791f7701f95ecc/cenc.mpd",
+    "clear_key": "902e5ec0e3d05e665daa32fc23f4f59e:7b2322a273843921a43e2c61dac7cae3",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 39,
+    "position": 39,
+    "channel_name": "CBS Sports",
+    "channel_id": "b9323e853dce427eac214b77bd48a204",
+    "mpd_url": "https://a151aivottlinear-a.akamaihd.net/OTTB/sin-nitro/live/dash/enc/5qz8wmdome/out/v1/b9323e853dce427eac214b77bd48a204/cenc.mpd",
+    "clear_key": "d9623774ac5c8c351aafe97c5fe70267:5164e6d05164a2d65fa8fcc962aa4861",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 40,
+    "position": 40,
+    "channel_name": "Caze TV",
+    "channel_id": "81fd4c26584044d2b1a1cc5b32fa9af0",
+    "mpd_url": "https://live-pv-ta.amazon.fastly-edge.com/iad-nitro/live/clients/dash/enc/3ynrpdanq2/out/v1/81fd4c26584044d2b1a1cc5b32fa9af0/cenc.mpd",
+    "clear_key": "34475edab991ad5e92548aebd710410a:501b209cccd323ac00bf5ac15b406cb4",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 41,
+    "position": 41,
+    "channel_name": "Fubo Sports 1",
+    "channel_id": "9f14895badca43e6a716db021dcd0c31",
+    "mpd_url": "https://otte.live.fly.ww.aiv-cdn.net/iad-nitro/live/clients/dash/enc/3b7qwiqzk3/out/v1/9f14895badca43e6a716db021dcd0c31/cenc.mpd",
+    "clear_key": "dc69b6159a0f9f0a4e03b3ff91cbacd5:d0dcbcd7723bc40df0bf34c9c092d51f",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 42,
+    "position": 42,
+    "channel_name": "Fubo Sports 2",
+    "channel_id": "3534efafca8c4815adbb4d2e9a1fe003",
+    "mpd_url": "https://otte.live.fly.ww.aiv-cdn.net/pdx-nitro/live/clients/dash/enc/uiffe4jhf0/out/v1/3534efafca8c4815adbb4d2e9a1fe003/cenc.mpd",
+    "clear_key": "3dcfbec0e7146928baa55210bf2cb62f:bc85f74f815d9be5ae1dd6defaa05135",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 43,
+    "position": 43,
+    "channel_name": "TUDN Sports 2",
+    "channel_id": "9d17735364d64fe9ad310d6c9648c975",
+    "mpd_url": "https://bia-cf.live.pv-cdn.net/iad-nitro/live/clients/dash/enc/k58vbwnfxd/out/v1/9d17735364d64fe9ad310d6c9648c975/cenc.mpd",
+    "clear_key": "cb308ff4c4ec835baa2956212507de52:aa45e839f15058df50342ace8d040a48",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 44,
+    "position": 44,
+    "channel_name": "FIFA",
+    "channel_id": "c9699d08ed434e53bd49b709f8b3136d",
+    "mpd_url": "https://bia-cf.live.pv-cdn.net/iad-nitro/live/clients/dash/enc/pjpsn1xdop/out/v1/c9699d08ed434e53bd49b709f8b3136d/cenc.mpd",
+    "clear_key": "61b535258a2c45b1a3f899b39e03a75b:665713a1678fe41efe5510d32bfbe26d",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 45,
+    "position": 45,
+    "channel_name": "TELEMUNDO USA",
+    "channel_id": "TELEMUNDO-ARIZONA-USA-TCS",
+    "mpd_url": "https://paz-live1-ott.izzigo.tv/out/u/dash/NOG1/TELEMUNDO-ARIZONA-USA-TCS-HD/TELEMUNDO-ARIZONA-USA-TCS-HD.mpd",
+    "clear_key": "1efe4add8fdf327c5f8d2a1c195e5c71:4f50e6f011e60ca01ee561f27187e78f",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 46,
+    "position": 46,
+    "channel_name": "WORLD CUP EVENTS",
+    "channel_id": "b78800b9b2304879b15843f455836829",
+    "mpd_url": "https://otte.live.fly.ww.aiv-cdn.net/lhr-nitro/live/clients/dash/enc/ajfoeddkbz/out/v1/b78800b9b2304879b15843f455836829/cenc.mpd",
+    "clear_key": "f6564ec2aee819046328a0e153be574d:ff46a8a1031eb27ef22576a077c98ab7",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 47,
+    "position": 47,
+    "channel_name": "ZBC2",
+    "channel_id": "6a3b8a58cae9716a9ac417f4",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/ZBC2/DASH/ZBC2.mpd",
+    "clear_key": "f38b03549d023f3a883997328537bf4d:90f9d2d9cc26009c437905692ad70730",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 48,
+    "position": 48,
+    "channel_name": "Bein Sports 1",
+    "channel_id": "bein-sports-1",
+    "mpd_url": "https://live.mpilalivetv.com/live/bein-sports-1-244p.m3u8",
+    "clear_key": null,
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 49,
+    "position": 49,
+    "channel_name": "AriseandShine",
+    "channel_id": "CH-8e7b91d0-a4e2-4842-8f06-907bf37cb8fc",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/AriseandShine/DASH/AriseandShine.mpd",
+    "clear_key": "a799df8c68fb365594ceb970612db4cb:59a2bafb2774c7aa5edde60fb7ba5b65",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 50,
+    "position": 50,
+    "channel_name": "TV3 Sports",
+    "channel_id": "69d8d46b7f78290bfef0fccc",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/TV3Sports/DASH/TV3Sports.mpd",
+    "clear_key": "ac695bb41278318c93864a50f52ec0c1:4d6036055b1eccb7ac632467175c7236",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 51,
+    "position": 51,
+    "channel_name": "MUTV",
+    "channel_id": "69b11d55cebc1644c5f5d5a7",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MUTV/DASH/MUTV.mpd",
+    "clear_key": "3577e734d10a39ebb7d7cb7dea065911:0708a34d46efbd712baa864e12e7db71",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 52,
+    "position": 52,
+    "channel_name": "MahaasinTV",
+    "channel_id": "693017f07f78290bfef0cfdf",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MahaasinTV/DASH/MahaasinTV.mpd",
+    "clear_key": "44304f10d2fb31b38ad23c0e5c55baf9:4829d74cf63fe725a358087046dace9f",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 53,
+    "position": 53,
+    "channel_name": "MBC 2",
+    "channel_id": "69d882647f78290bfef0fcc8",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MBC2/DASH/MBC2.mpd",
+    "clear_key": "a8d2a3d08b8f33adbf4b6271922d277b:d54db5369a7138d74c53dfe40d205b6b",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 54,
+    "position": 54,
+    "channel_name": "MBC 3",
+    "channel_id": "69d881437f78290bfef0fcc7",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MBC3/DASH/MBC3.mpd",
+    "clear_key": "b61cd0e45b7f358b94ad121488e02e90:a0da0ec111dfd08972c74cee332d95a3",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 55,
+    "position": 55,
+    "channel_name": "NinaTv",
+    "channel_id": "CH-2489dc89-c989-4b3c-ad9c-20560ab0d5a8",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/NinaTv/DASH/NinaTv.mpd",
+    "clear_key": "eff0d19f1d653e139cecd94a99acb330:f2b8635b020daa9db123156ae0b0876e",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 56,
+    "position": 56,
+    "channel_name": "ColorsMena",
+    "channel_id": "CH-54d65009-97a1-4304-96bf-67b98ea6a59b",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/ColorsMena/DASH/ColorsMena.mpd",
+    "clear_key": "95a7d2d10d09304b8f64af4f0279cc0d:d9c5fcc566d00e191868865ce4811051",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 57,
+    "position": 57,
+    "channel_name": "MBCPlusPower",
+    "channel_id": "69d8d1097f78290bfef0fccb",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MBCPlusPower/DASH/MBCPlusPower.mpd",
+    "clear_key": "3267d589ac4337faaf086a84e0d4b004:76909fb1601d6704505dc366f73c2459",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 58,
+    "position": 58,
+    "channel_name": "MBCMax",
+    "channel_id": "69d8d04a7f78290bfef0fcca",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/MBCMax/DASH/MBCMax.mpd",
+    "clear_key": "bc9e3f4ccdee329893835b89878b4058:61f440cd6205225115660cd876a249cb",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 59,
+    "position": 59,
+    "channel_name": "TV Imaan",
+    "channel_id": "688c966d7d2be41f08a08aeb",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/TVImaan/DASH/TVImaan.mpd",
+    "clear_key": "0d0782845eaf380c8dcd52cb1c24eb33:084bd838dade57823a47db62e1c40390",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 60,
+    "position": 60,
+    "channel_name": "NatGeoWild",
+    "channel_id": "CH-1fef8e88-544d-4338-90c9-4c0ed433b699",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/NatGeoWild/DASH/NatGeoWild.mpd",
+    "clear_key": "f2af6ee4ab5a3286b0d5df0bf0af739b:efc50a2ea49c4d036c5f7df6ce629313",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 61,
+    "position": 61,
+    "channel_name": "LFCTV",
+    "channel_id": "69d8d25ecebc1644c5f5d835",
+    "mpd_url": "https://1445733302.rsc.cdn77.org:443/live/eds/LFCTV/DASH/LFCTV.mpd",
+    "clear_key": "5d03e6ca860b3808b7e3b8dd784d476e:cf9554946a80ed7e27865796382713cb",
+    "type": "azam",
+    "license_url": null
+  },
+  {
+    "id": 62,
+    "position": 62,
+    "channel_name": "WWE TV",
+    "channel_id": "WWE",
+    "mpd_url": "https://dpv6ceilvhyrw.cloudfront.net/v1/master/3722c60a815c199d9c0ef36c5b73da68a62b09d1/cc-7ufe851j0vqbg/playlist.m3u8",
+    "clear_key": null,
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 63,
+    "position": 63,
+    "channel_name": "TNT Sports 1",
+    "channel_id": "TNTSports1",
+    "mpd_url": "https://otte.cache.aiv-cdn.net/iad-nitro/live/clients/dash/enc/rhf2dwosdt/out/v1/ee550d2a68d846c797e6ce4de2e8b76d/cenc.mpd",
+    "clear_key": "69a5aa835a061ce64a630d1046727e40:d02feac8a999bd06bf4059bf33411749",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 64,
+    "position": 64,
+    "channel_name": "TNT Sports 2",
+    "channel_id": "TNTSports2",
+    "mpd_url": "https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/puehlftk5j/out/v1/f7f0da1ee112481ca0024e6d4dd97f4a/cenc.mpd",
+    "clear_key": "f3df7843080ae743bf865dc5fdf64c68:567c863bc12eb74788ea74888c042e1b",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 65,
+    "position": 65,
+    "channel_name": "TNT Sports 3",
+    "channel_id": "TNTSports3",
+    "mpd_url": "https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/dev1hjwzh9/out/v1/a5f0ee7ad7b24906b14f43bebbbe4678/cenc.mpd",
+    "clear_key": "cc91508324ce9dcaf425a43d58f1d9d4:643e5474d9edd87c7d9091c8c97994ca",
+    "type": "custom",
+    "license_url": null
+  },
+  {
+    "id": 66,
+    "position": 66,
+    "channel_name": "TNT Sports 4",
+    "channel_id": "TNTSports4",
+    "mpd_url": "https://otte.cache.aiv-cdn.net/bom-nitro/live/clients/dash/enc/tdijwiga2k/out/v1/f5fde318678f4f7583bf27b7231bde1f/cenc.mpd",
+    "clear_key": "fa34fa8c90336dd528c7a23871cad1fe:552a78d1aeb74f1650d68255c5749408",
+    "type": "custom",
+    "license_url": null
+  }
+]

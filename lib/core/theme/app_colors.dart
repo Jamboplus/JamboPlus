@@ -29,39 +29,4 @@ abstract final class AppColors {
   static const textMuted = Color(0xFF6E8AAB);
 
   static const liveRed = Color(0xFFFF4757);
-
-  static const primaryGradient = LinearGradient(
-    colors: [primaryCyan, primaryIndigo],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const accentGradient = LinearGradient(
-    colors: [accentPurple, accentTeal],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const premiumGradient = LinearGradient(
-    colors: [primaryIndigo, accentPurple, primaryCyan],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const cardGradient = LinearGradient(
-    colors: [surfaceHigh, surface],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const backgroundGradient = RadialGradient(
-    center: Alignment(0, -0.18),
-    radius: 1.15,
-    colors: [
-      backgroundGlow,
-      Color(0xFF00101F),
-      background,
-    ],
-    stops: [0.0, 0.48, 1.0],
-  );
 }

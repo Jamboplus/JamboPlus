@@ -1092,13 +1092,7 @@ class _AccessSheetState extends State<_AccessSheet> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              colors: active
-                  ? [AdminColors.greenDark, AdminColors.green]
-                  : [AdminColors.surfaceLight, AdminColors.navyMid],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
+            color: active ? AdminColors.green : AdminColors.surfaceLight,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Row(

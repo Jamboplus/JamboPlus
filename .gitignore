@@ -67,3 +67,6 @@ packages/**/build/
 jamboad_server/data/*.db
 jamboad_server/data/*.db-*
 
+
+# Flutter plugin symlinks
+**/ephemeral/

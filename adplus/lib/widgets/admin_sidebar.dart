@@ -40,9 +40,7 @@ class AdminSidebar extends StatelessWidget {
                     width: 42,
                     height: 42,
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AdminColors.greenDark, AdminColors.green],
-                      ),
+                      color: AdminColors.green,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Icon(

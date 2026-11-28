@@ -14,12 +14,16 @@ class EmbedApiResolved {
     required this.licenseUrl,
     required this.headers,
     this.authToken = '',
+    this.clearKey = '',
+    this.drmType = '',
   });
 
   final String streamUrl;
   final String streamType;
   final String licenseUrl;
   final String authToken;
+  final String clearKey;
+  final String drmType;
   final Map<String, String> headers;
 }
 
@@ -42,9 +46,8 @@ class EmbedApiResolver {
     final uri = Uri.tryParse(rawUrl.trim());
     if (uri == null) return false;
     final path = uri.path.toLowerCase();
-    if (path.contains('embed.php') || path.contains('player.php')) {
-      return (uri.queryParameters['app'] ?? '').trim().isNotEmpty &&
-          (uri.queryParameters['key'] ?? '').trim().isNotEmpty;
+    if (path.contains('embed.php') || path.contains('player.php') || path.contains('/v2/player')) {
+      return true;
     }
     return false;
   }
@@ -104,6 +107,21 @@ class EmbedApiResolver {
     if (pageHtml.contains('App Haijatambuliwa')) {
       debugPrint('EmbedApiResolver: app not recognized');
       return null;
+    }
+
+    if (pageHtml.trimLeft().startsWith('<?xml') || pageHtml.trimLeft().startsWith('<MPD')) {
+      final originUri = Uri.parse(url);
+      final origin = '${originUri.scheme}://${originUri.authority}';
+      return EmbedApiResolved(
+        streamUrl: url,
+        streamType: 'DASH',
+        licenseUrl: '',
+        headers: {
+          'User-Agent': playbackChromeUserAgent,
+          'Referer': '$origin/',
+          'Origin': origin,
+        },
+      );
     }
 
     // Encrypted PHP HTML fields (XOR) — Washa gateway_stream_extractor.
@@ -188,6 +206,10 @@ class EmbedApiResolver {
       streamType: extracted.isHls ? 'HLS' : 'DASH',
       licenseUrl: extracted.licenseUrl,
       authToken: extracted.authToken,
+      clearKey: extracted.clearKeyRaw,
+      drmType: extracted.clearKeyRaw.isNotEmpty
+          ? 'CLEARKEY'
+          : (extracted.licenseUrl.isNotEmpty ? 'WIDEVINE' : 'NONE'),
       headers: headers,
     );
   }

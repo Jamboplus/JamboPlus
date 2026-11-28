@@ -12,6 +12,9 @@ class ChannelModel {
     this.drmType = 'none',
     this.drmLicenseUrl = '',
     this.drmClearKey = '',
+    this.streamReferer = '',
+    this.streamOrigin = '',
+    this.streamUserAgent = '',
     this.watchCount = 0,
   });
 
@@ -27,6 +30,9 @@ class ChannelModel {
   final String drmType;
   final String drmLicenseUrl;
   final String drmClearKey;
+  final String streamReferer;
+  final String streamOrigin;
+  final String streamUserAgent;
   final int watchCount;
 
   factory ChannelModel.fromJson(Map<String, dynamic> json) {
@@ -43,6 +49,9 @@ class ChannelModel {
       drmType: json['drmType'] as String? ?? 'none',
       drmLicenseUrl: json['drmLicenseUrl'] as String? ?? '',
       drmClearKey: json['drmClearKey'] as String? ?? '',
+      streamReferer: json['streamReferer'] as String? ?? '',
+      streamOrigin: json['streamOrigin'] as String? ?? '',
+      streamUserAgent: json['streamUserAgent'] as String? ?? '',
       watchCount: (json['watchCount'] as num?)?.toInt() ?? 0,
     );
   }
@@ -60,6 +69,9 @@ class ChannelModel {
         'drmType': drmType,
         'drmLicenseUrl': drmLicenseUrl,
         'drmClearKey': drmClearKey,
+        'streamReferer': streamReferer,
+        'streamOrigin': streamOrigin,
+        'streamUserAgent': streamUserAgent,
         'watchCount': watchCount,
       };
 
@@ -76,6 +88,9 @@ class ChannelModel {
     String? drmType,
     String? drmLicenseUrl,
     String? drmClearKey,
+    String? streamReferer,
+    String? streamOrigin,
+    String? streamUserAgent,
     int? watchCount,
   }) {
     return ChannelModel(
@@ -91,6 +106,9 @@ class ChannelModel {
       drmType: drmType ?? this.drmType,
       drmLicenseUrl: drmLicenseUrl ?? this.drmLicenseUrl,
       drmClearKey: drmClearKey ?? this.drmClearKey,
+      streamReferer: streamReferer ?? this.streamReferer,
+      streamOrigin: streamOrigin ?? this.streamOrigin,
+      streamUserAgent: streamUserAgent ?? this.streamUserAgent,
       watchCount: watchCount ?? this.watchCount,
     );
   }

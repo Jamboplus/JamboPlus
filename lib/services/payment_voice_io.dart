@@ -24,17 +24,17 @@ Future<void> stopSystemVoicePlayback() async {
 
 /// Stable cache filenames (no spaces for GStreamer paths).
 const voiceCacheNames = <Object, String>{
-  0: 'step_1.wav',
-  1: 'step_2.wav',
-  2: 'step_3.wav',
-  3: 'step_4.wav',
-  'wait': 'wait_confirmation.wav',
-  'success': 'success.wav',
-  'fail': 'fails.wav',
+  0: 'step_1.mp3',
+  1: 'step_2.mp3',
+  2: 'step_3.mp3',
+  3: 'step_4.mp3',
+  'wait': 'wait_confirmation.mp3',
+  'success': 'success.mp3',
+  'fail': 'fails.mp3',
 };
 
 Future<File> writeVoiceCache(Object key, List<int> bytes) async {
-  final name = voiceCacheNames[key] ?? 'voice_$key.wav';
+  final name = voiceCacheNames[key] ?? 'voice_$key.mp3';
   final dir = await getTemporaryDirectory();
   final cacheDir = Directory('${dir.path}/jamboplus_voices');
   if (!await cacheDir.exists()) {
